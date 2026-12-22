@@ -1,0 +1,48 @@
+import { StaffAccount } from "@/types/store";
+
+export const DEMO_STAFF_ACCOUNTS: StaffAccount[] = [
+  {
+    id: "staff-01",
+    code: "NV-S01",
+    fullName: "Trần Hoàng Nam",
+    email: "staff@humble.vn",
+    phone: "0909112233",
+    role: "STAFF",
+    active: true,
+    password: "123",
+    createdAt: "2026-01-05T08:00:00.000Z",
+  },
+  {
+    id: "staff-02",
+    code: "NV-S02",
+    fullName: "Lê Thảo Vy",
+    email: "pos@humble.vn",
+    phone: "0909445566",
+    role: "STAFF",
+    active: true,
+    password: "123",
+    createdAt: "2026-01-12T08:00:00.000Z",
+  },
+  {
+    id: "sm-01",
+    code: "SM-01",
+    fullName: "Phạm Quốc Bảo",
+    email: "sm@humble.vn",
+    phone: "0909778899",
+    role: "SM",
+    active: true,
+    password: "123",
+    createdAt: "2026-01-03T08:00:00.000Z",
+  },
+  {
+    id: "admin-01",
+    code: "AD-01",
+    fullName: "Nguyễn Trung Kiên",
+    email: "admin@humble.vn",
+    phone: "0909000111",
+    role: "ADMIN",
+    active: true,
+    password: "123",
+    createdAt: "2026-01-01T08:00:00.000Z",
+  },
+];
