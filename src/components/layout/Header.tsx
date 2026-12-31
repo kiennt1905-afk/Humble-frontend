@@ -88,7 +88,7 @@ export function TopMegaHeader() {
               </div>
 
               <Link
-                href="/policies"
+                href="/about"
                 onMouseEnter={() => setShopMegaOpen(false)}
                 className="text-xs font-normal tracking-[0.14em] text-neutral-700 uppercase hover:text-[#141413] transition-colors"
               >
@@ -96,7 +96,7 @@ export function TopMegaHeader() {
               </Link>
 
               <Link
-                href="/policies#return-policy"
+                href="/faq"
                 onMouseEnter={() => setShopMegaOpen(false)}
                 className="text-xs font-normal tracking-[0.14em] text-neutral-700 uppercase hover:text-[#141413] transition-colors"
               >
@@ -256,7 +256,6 @@ function HeaderByRoute() {
   const pathname = usePathname();
   const hideGlobalHeader =
     pathname === "/" ||
-    pathname === "/products" ||
     pathname.startsWith("/staff") ||
     pathname.startsWith("/storage") ||
     pathname.startsWith("/admin");

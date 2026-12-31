@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
-import { StorageLoginGate } from "@/components/storage/StorageLoginGate";
 import {
   StorageShellLayout,
   StorageTab,
@@ -12,9 +12,24 @@ import { StorageVouchersView } from "@/components/storage/StorageVouchersView";
 import { StorageLogsView } from "@/components/storage/StorageLogsView";
 
 export default function StorageManagerPage() {
-  const { hydrated, currentStaff, products, staffLogin, staffLogout } =
-    useStore();
+  const router = useRouter();
+  const { hydrated, currentStaff, products, staffLogout } = useStore();
   const [activeTab, setActiveTab] = useState<StorageTab>("catalog");
+
+  const hasAccess =
+    Boolean(currentStaff) &&
+    (currentStaff?.role === "SM" || currentStaff?.role === "ADMIN");
+
+  useEffect(() => {
+    if (hydrated && !hasAccess) {
+      router.replace("/login");
+    }
+  }, [hasAccess, hydrated, router]);
+
+  const handleLogout = () => {
+    staffLogout();
+    router.replace("/login");
+  };
 
   const defectiveTotalCount = useMemo(
     () =>
@@ -25,24 +40,11 @@ export default function StorageManagerPage() {
     [products]
   );
 
-  if (!hydrated) {
+  if (!hydrated || !currentStaff || !hasAccess) {
     return (
       <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center text-xs font-medium text-[#5F6368]">
-        Đang khởi tạo hệ thống Quản lý kho...
+        Đang chuyển hướng về trang đăng nhập...
       </div>
-    );
-  }
-
-  if (
-    !currentStaff ||
-    (currentStaff.role !== "SM" && currentStaff.role !== "ADMIN")
-  ) {
-    return (
-      <StorageLoginGate
-        currentStaff={currentStaff}
-        onLogin={staffLogin}
-        onLogout={staffLogout}
-      />
     );
   }
 
@@ -52,7 +54,7 @@ export default function StorageManagerPage() {
       activeTab={activeTab}
       onSelectTab={setActiveTab}
       defectiveTotalCount={defectiveTotalCount}
-      onLogout={staffLogout}
+      onLogout={handleLogout}
     >
       {activeTab === "catalog" && <StorageCatalogView />}
       {activeTab === "vouchers" && <StorageVouchersView />}

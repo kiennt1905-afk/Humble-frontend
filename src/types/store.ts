@@ -26,6 +26,8 @@ export interface ProductColor {
 }
 
 export interface ProductSKU {
+  /** ID của SKU trên API backend (dùng khi gọi POST /api/v1/orders/online) */
+  apiSkuId?: string;
   /** Định danh duy nhất: Sản phẩm + Màu + Size (VD: HN-RG01-WBK-M) */
   sku: string;
   colorCode: string;

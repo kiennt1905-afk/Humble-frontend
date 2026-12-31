@@ -26,12 +26,20 @@ import { CategoryId, Order, SizeCode } from "@/types/store";
 import { GarmentVisual } from "@/components/product/GarmentVisual";
 import { PosReceiptModal } from "./PosReceiptModal";
 import { BarcodeSvg } from "./BarcodeSvg";
+import { createPosOrderApi } from "@/lib/api/ordersApi";
+import {
+  fetchCategories,
+  fetchProductDetail,
+  fetchProducts,
+  mapApiDetailToStoreProduct,
+} from "@/lib/api/catalogApi";
 
 export function PosWorkspace() {
   const {
     products,
     orders,
     findSkuDetails,
+    upsertApiProduct,
     posCashCheckout,
     posCreateQrOrder,
     posTriggerQrWebhook,
@@ -65,6 +73,58 @@ export function PosWorkspace() {
   const [previewBarcodeSku, setPreviewBarcodeSku] = useState<string | null>(
     null
   );
+  const [submittingPos, setSubmittingPos] = useState(false);
+
+  // Đồng bộ sản phẩm & SKU thật từ API backend vào POS để có apiSkuId gửi lên POST /api/v1/orders/pos
+  useEffect(() => {
+    const controller = new AbortController();
+    let mounted = true;
+
+    async function syncBackendProductsToPos() {
+      try {
+        const [cats, list] = await Promise.all([
+          fetchCategories(controller.signal).catch(() => []),
+          fetchProducts({ page: 1, limit: 10 }, controller.signal).catch(
+            () => []
+          ),
+        ]);
+        if (!mounted || list.length === 0) return;
+
+        const distinctMap = new Map<string, { slug?: string; productId: string }>();
+        for (const p of list) {
+          if (!distinctMap.has(p.productId)) {
+            distinctMap.set(p.productId, {
+              slug: p.slug,
+              productId: p.productId,
+            });
+          }
+        }
+        const details = await Promise.all(
+          Array.from(distinctMap.values()).map((target) =>
+            fetchProductDetail(
+              target.slug ? { slug: target.slug } : { productId: target.productId },
+              controller.signal
+            ).catch(() => null)
+          )
+        );
+        if (!mounted) return;
+
+        for (const d of details) {
+          if (!d) continue;
+          const catName = cats.find((c) => c.id === d.product.categoryId)?.name;
+          upsertApiProduct(mapApiDetailToStoreProduct(d, catName));
+        }
+      } catch {
+        // Bỏ qua nếu backend tạm chưa kết nối
+      }
+    }
+
+    syncBackendProductsToPos();
+    return () => {
+      mounted = false;
+      controller.abort();
+    };
+  }, [upsertApiProduct]);
 
   const activeQrOrder: Order | null = useMemo(
     () => orders.find((o) => o.id === activeQrOrderId) ?? null,
@@ -258,7 +318,8 @@ export function PosWorkspace() {
     setReceiptOrderId(completedOrderId);
   };
 
-  const handleCashConfirm = () => {
+  const handleCashConfirm = async () => {
+    if (submittingPos) return;
     if (enrichedCart.length === 0) {
       showToast("Vui lòng quét ít nhất 1 sản phẩm vào phiếu.");
       return;
@@ -277,6 +338,35 @@ export function PosWorkspace() {
     if (parsedCash < subtotal) {
       showToast("Tiền khách đưa chưa đủ tổng tiền thanh toán.");
       return;
+    }
+
+    const apiItems = enrichedCart
+      .filter((r) => Boolean(r.sku.apiSkuId))
+      .map((r) => ({
+        skuId: r.sku.apiSkuId as string,
+        quantity: r.quantity,
+      }));
+
+    if (apiItems.length > 0) {
+      setSubmittingPos(true);
+      try {
+        await createPosOrderApi({
+          items: apiItems,
+          customerNameSnapshot: isWalkIn ? "Khách vãng lai" : custName.trim(),
+          customerPhoneSnapshot: isWalkIn ? "0000000000" : custPhone.trim(),
+          paymentMethod: "CASH",
+        });
+      } catch (err: unknown) {
+        showToast(
+          err instanceof Error
+            ? err.message
+            : "Tạo đơn POS trên hệ thống thất bại."
+        );
+        setSubmittingPos(false);
+        return;
+      } finally {
+        setSubmittingPos(false);
+      }
     }
 
     const res = posCashCheckout({
@@ -300,7 +390,8 @@ export function PosWorkspace() {
     }
   };
 
-  const handleCreatePosQr = () => {
+  const handleCreatePosQr = async () => {
+    if (submittingPos) return;
     if (enrichedCart.length === 0) {
       showToast("Vui lòng quét ít nhất 1 sản phẩm trước khi tạo mã thanh toán.");
       return;
@@ -310,6 +401,35 @@ export function PosWorkspace() {
         "Vui lòng nhập Họ tên & Số điện thoại khách hàng, hoặc chọn Khách vãng lai."
       );
       return;
+    }
+
+    const apiItems = enrichedCart
+      .filter((r) => Boolean(r.sku.apiSkuId))
+      .map((r) => ({
+        skuId: r.sku.apiSkuId as string,
+        quantity: r.quantity,
+      }));
+
+    if (apiItems.length > 0) {
+      setSubmittingPos(true);
+      try {
+        await createPosOrderApi({
+          items: apiItems,
+          customerNameSnapshot: isWalkIn ? "Khách vãng lai" : custName.trim(),
+          customerPhoneSnapshot: isWalkIn ? "0000000000" : custPhone.trim(),
+          paymentMethod: "QR_TRANSFER",
+        });
+      } catch (err: unknown) {
+        showToast(
+          err instanceof Error
+            ? err.message
+            : "Tạo đơn POS chuyển khoản QR trên hệ thống thất bại."
+        );
+        setSubmittingPos(false);
+        return;
+      } finally {
+        setSubmittingPos(false);
+      }
     }
 
     const res = posCreateQrOrder({

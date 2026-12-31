@@ -1,40 +1,39 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
-import { StaffLoginGate } from "@/components/staff/StaffLoginGate";
-import { StaffSidebarLayout, StaffTab } from "@/components/staff/StaffShellHeader";
+import {
+  StaffSidebarLayout,
+  StaffTab,
+} from "@/components/staff/StaffShellHeader";
 import { PosWorkspace } from "@/components/staff/PosWorkspace";
 import { CreateOnlineOrderPanel } from "@/components/staff/CreateOnlineOrderPanel";
 import { OnlineOrdersWorkspace } from "@/components/staff/OnlineOrdersWorkspace";
 import { StaffLedgerAndLogsView } from "@/components/staff/StaffLedgerAndLogsView";
 
 export default function StaffPortalPage() {
-  const { hydrated, currentStaff, orders, staffLogin, staffLogout } = useStore();
+  const router = useRouter();
+  const { hydrated, currentStaff, staffLogout } = useStore();
   const [activeTab, setActiveTab] = useState<StaffTab>("pos");
 
-  const actionableOnlineCount = useMemo(() => {
-    return orders.filter(
-      (o) =>
-        (o.channel ?? "ONLINE") === "ONLINE" &&
-        (o.status === "CHO_XAC_NHAN" ||
-          o.status === "DA_THANH_TOAN_CHO_XU_LY" ||
-          o.status === "DANG_CHUAN_BI_HANG" ||
-          o.status === "CHO_HOAN_TIEN" ||
-          (o.status === "DA_HOAN_TRA" && !o.returnInspection))
-    ).length;
-  }, [orders]);
+  useEffect(() => {
+    if (hydrated && !currentStaff) {
+      router.replace("/login");
+    }
+  }, [currentStaff, hydrated, router]);
 
-  if (!hydrated) {
+  const handleLogout = () => {
+    staffLogout();
+    router.replace("/login");
+  };
+
+  if (!hydrated || !currentStaff) {
     return (
       <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center text-xs font-medium text-[#5F6368]">
-        Đang khởi tạo hệ thống Staff...
+        Đang chuyển hướng về trang đăng nhập...
       </div>
     );
-  }
-
-  if (!currentStaff) {
-    return <StaffLoginGate onLogin={staffLogin} />;
   }
 
   return (
@@ -42,8 +41,7 @@ export default function StaffPortalPage() {
       staff={currentStaff}
       activeTab={activeTab}
       onSelectTab={setActiveTab}
-      actionableOnlineCount={actionableOnlineCount}
-      onLogout={staffLogout}
+      onLogout={handleLogout}
     >
       {activeTab === "pos" && <PosWorkspace />}
       {activeTab === "create_online" && (

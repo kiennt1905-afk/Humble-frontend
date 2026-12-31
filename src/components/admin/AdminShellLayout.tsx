@@ -3,6 +3,7 @@
 import React from "react";
 import {
   BarChart3,
+  Boxes,
   FileSearch,
   LogOut,
   Menu,
@@ -14,7 +15,7 @@ import {
 import { brandConfig } from "@/config/brand";
 import { SafeStaffUser } from "@/types/store";
 
-export type AdminTab = "reports" | "accounts" | "audit";
+export type AdminTab = "reports" | "ledgers" | "accounts" | "audit";
 
 interface AdminShellLayoutProps {
   admin: SafeStaffUser;
@@ -33,6 +34,7 @@ function getInitials(name: string): string {
 
 const PAGE_TITLES: Record<AdminTab, string> = {
   reports: "Báo cáo đơn hàng & Doanh thu thực",
+  ledgers: "Sổ cái kho (Inventory Ledgers)",
   accounts: "Quản trị tài khoản (RBAC)",
   audit: "Nhật ký hệ thống (Audit Logs)",
 };
@@ -64,6 +66,7 @@ export function AdminShellLayout({
     badge?: number;
   }> = [
     { id: "reports", label: "Báo cáo & Doanh thu", icon: BarChart3 },
+    { id: "ledgers", label: "Sổ cái kho", icon: Boxes },
     { id: "accounts", label: "Quản trị tài khoản", icon: Users },
     {
       id: "audit",

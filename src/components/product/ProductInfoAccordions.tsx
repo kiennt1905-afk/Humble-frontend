@@ -186,7 +186,7 @@ export function ProductInfoAccordions({ product }: { product: Product }) {
               • <strong className="text-[#141413]">Quy tắc giữ kho & hủy đơn:</strong> Đơn VietQR được giữ tồn kho tự động trong <strong>15 phút</strong>. Khách hàng được hủy đơn trực tuyến trước khi nhân viên bấm nhận chuẩn bị hàng.
             </p>
             <Link
-              href="/policies#return-policy"
+              href="/faq#return-policy"
               className="inline-block pt-1 font-medium text-[#141413] underline underline-offset-4"
             >
               Xem toàn văn chính sách đổi trả & bảo hành →

@@ -141,22 +141,32 @@ function FooterContent() {
             </h3>
             <ul className="space-y-2.5 text-xs text-neutral-600">
               <li>
-                <Link href="/policies#size-guide" className="hover:text-[#141413] transition-colors">
+                <Link href="/about" className="hover:text-[#141413] transition-colors">
+                  Về Humble Narcissist
+                </Link>
+              </li>
+              <li>
+                <Link href="/faq" className="hover:text-[#141413] transition-colors">
+                  Câu hỏi thường gặp (FAQ)
+                </Link>
+              </li>
+              <li>
+                <Link href="/faq#size-guide" className="hover:text-[#141413] transition-colors">
                   Bảng size & Hướng dẫn số đo
                 </Link>
               </li>
               <li>
-                <Link href="/policies#return-policy" className="hover:text-[#141413] transition-colors">
+                <Link href="/faq#return-policy" className="hover:text-[#141413] transition-colors">
                   Chính sách bảo hành & Đổi trả
                 </Link>
               </li>
               <li>
-                <Link href="/policies#care-guide" className="hover:text-[#141413] transition-colors">
+                <Link href="/faq#care-guide" className="hover:text-[#141413] transition-colors">
                   Hướng dẫn bảo quản trang phục
                 </Link>
               </li>
               <li>
-                <Link href="/policies#shipping-contact" className="hover:text-[#141413] transition-colors">
+                <Link href="/faq#shipping-contact" className="hover:text-[#141413] transition-colors">
                   Chính sách vận chuyển & Thanh toán
                 </Link>
               </li>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArchiveRestore,
   ChevronDown,
@@ -8,27 +8,93 @@ import {
   ClipboardPlus,
   Edit3,
   EyeOff,
-  Plus,
+  ImagePlus,
+  PackagePlus,
+  RefreshCw,
   Search,
   X,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { formatVND } from "@/lib/format";
-import { CategoryId, Product, SizeCode } from "@/types/store";
+import { CategoryId, Product } from "@/types/store";
+import {
+  fetchCategories,
+  fetchProductDetail,
+  fetchProducts,
+  mapApiDetailToStoreProduct,
+} from "@/lib/api/catalogApi";
 import { GarmentVisual } from "@/components/product/GarmentVisual";
 import { ProductFormModal } from "./ProductFormModal";
 import { StockVoucherModal } from "./StockVoucherModal";
+import {
+  ApiCreateProductModal,
+  ApiCreateSkuModal,
+} from "./ApiProductSkuModals";
 
 type StatusFilter = "all" | "active" | "discontinued" | "has_defective";
 
 export function StorageCatalogView() {
   const {
     products,
-    smAddSku,
+    upsertApiProduct,
     smToggleProductDiscontinued,
     smToggleSkuDiscontinued,
     showToast,
   } = useStore();
+
+  const [syncingApi, setSyncingApi] = useState(false);
+
+  const syncCatalogFromApi = useCallback(
+    async (extraProductId?: string, showSpinner = false) => {
+      if (showSpinner) setSyncingApi(true);
+      try {
+        const [cats, list] = await Promise.all([
+          fetchCategories().catch(() => []),
+          fetchProducts({ page: 1, limit: 100 }).catch(() => []),
+        ]);
+
+        const targets = new Map<
+          string,
+          { slug?: string; productId: string }
+        >();
+        for (const item of list) {
+          if (!targets.has(item.productId)) {
+            targets.set(item.productId, {
+              slug: item.slug,
+              productId: item.productId,
+            });
+          }
+        }
+        if (extraProductId && !targets.has(extraProductId)) {
+          targets.set(extraProductId, { productId: extraProductId });
+        }
+
+        const details = await Promise.all(
+          Array.from(targets.values()).map((t) =>
+            fetchProductDetail(
+              t.slug ? { slug: t.slug } : { productId: t.productId }
+            ).catch(() => null)
+          )
+        );
+
+        for (const d of details) {
+          if (!d) continue;
+          const catName = cats.find((c) => c.id === d.product.categoryId)?.name;
+          upsertApiProduct(mapApiDetailToStoreProduct(d, catName));
+        }
+      } finally {
+        if (showSpinner) setSyncingApi(false);
+      }
+    },
+    [upsertApiProduct]
+  );
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void syncCatalogFromApi(undefined, false);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [syncCatalogFromApi]);
 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<"all" | CategoryId>(
@@ -40,6 +106,11 @@ export function StorageCatalogView() {
   // Modals
   const [formOpen, setFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [apiProductModalOpen, setApiProductModalOpen] = useState(false);
+  const [apiSkuModalTarget, setApiSkuModalTarget] = useState<{
+    productId: string;
+    productName: string;
+  } | null>(null);
 
   const [voucherTarget, setVoucherTarget] = useState<{
     sku: string;
@@ -57,13 +128,6 @@ export function StorageCatalogView() {
     discontinue: boolean;
   } | null>(null);
   const [softDeleteReason, setSoftDeleteReason] = useState("");
-
-  const [addSkuProduct, setAddSkuProduct] = useState<Product | null>(null);
-  const [newSkuColorCode, setNewSkuColorCode] = useState("BLK");
-  const [newSkuColorName, setNewSkuColorName] = useState("Jet Black");
-  const [newSkuColorHex, setNewSkuColorHex] = useState("#141413");
-  const [newSkuSize, setNewSkuSize] = useState<SizeCode>("M");
-  const [newSkuStock, setNewSkuStock] = useState("5");
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -117,33 +181,12 @@ export function StorageCatalogView() {
     setSoftDeleteReason("");
   };
 
-  const handleOpenAddSku = (prod: Product) => {
-    const primaryColor = prod.colors[0];
-    setAddSkuProduct(prod);
-    setNewSkuColorCode(primaryColor?.code ?? "BLK");
-    setNewSkuColorName(primaryColor?.name ?? "Black");
-    setNewSkuColorHex(primaryColor?.hex ?? "#141413");
-    setNewSkuSize("XL");
-    setNewSkuStock("5");
-  };
-
-  const handleSubmitAddSku = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!addSkuProduct) return;
-    const res = smAddSku({
-      productId: addSkuProduct.id,
-      colorCode: newSkuColorCode,
-      colorName: newSkuColorName,
-      colorHex: newSkuColorHex,
-      size: newSkuSize,
-      initialStock: Number(newSkuStock) || 0,
+  const handleOpenApiCreateSku = (prod: Product) => {
+    const rawId = prod.id.startsWith("api-") ? prod.id.slice(4) : "";
+    setApiSkuModalTarget({
+      productId: /^\d+$/.test(rawId) ? rawId : "",
+      productName: prod.name,
     });
-    if (!res.ok) {
-      if (res.message) showToast(res.message);
-      return;
-    }
-    setAddSkuProduct(null);
-    setExpandedIds((prev) => ({ ...prev, [addSkuProduct.id]: true }));
   };
 
   return (
@@ -198,14 +241,24 @@ export function StorageCatalogView() {
 
             <button
               type="button"
-              onClick={() => {
-                setEditingProduct(null);
-                setFormOpen(true);
-              }}
+              onClick={() => void syncCatalogFromApi(undefined, true)}
+              disabled={syncingApi}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#DADCE0] bg-white px-3.5 py-2 text-xs font-medium text-[#3C4043] hover:bg-[#F1F3F4] disabled:opacity-50 transition-colors cursor-pointer"
+              title="Đồng bộ danh sách sản phẩm & tồn kho từ Backend"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${syncingApi ? "animate-spin" : ""}`}
+              />
+              <span>Làm mới</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setApiProductModalOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-full bg-[#1A73E8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1557B0] transition-colors cursor-pointer"
             >
-              <Plus className="h-4 w-4" />
-              <span>Thêm sản phẩm</span>
+              <PackagePlus className="h-4 w-4" />
+              <span>Tạo sản phẩm</span>
             </button>
           </div>
         </div>
@@ -339,11 +392,11 @@ export function StorageCatalogView() {
 
                     <button
                       type="button"
-                      onClick={() => handleOpenAddSku(prod)}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#DADCE0] bg-white px-3 py-1.5 text-xs font-medium text-[#1A73E8] hover:bg-[#E8F0FE] cursor-pointer"
+                      onClick={() => handleOpenApiCreateSku(prod)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#1A73E8]/40 bg-[#E8F0FE]/60 px-3.5 py-1.5 text-xs font-semibold text-[#1A73E8] hover:bg-[#E8F0FE] cursor-pointer"
                     >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>SKU</span>
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      <span>Tạo SKU</span>
                     </button>
 
                     <button
@@ -394,6 +447,19 @@ export function StorageCatalogView() {
                 {/* Bảng SKU 3 ngăn tồn kho */}
                 {expanded && (
                   <div className="border-t border-[#ECEEF1] overflow-x-auto">
+                    {prod.skus.length === 0 ? (
+                      <div className="px-5 py-6 text-center text-xs text-[#5F6368]">
+                        Chưa có SKU nào cho sản phẩm này. Bấm{" "}
+                        <button
+                          type="button"
+                          onClick={() => handleOpenApiCreateSku(prod)}
+                          className="font-semibold text-[#1A73E8] underline underline-offset-2 cursor-pointer"
+                        >
+                          Tạo SKU
+                        </button>{" "}
+                        để thêm màu sắc, kích cỡ và ảnh sản phẩm.
+                      </div>
+                    ) : (
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="bg-[#F8F9FA] border-b border-[#ECEEF1] text-[10.5px] font-semibold text-[#5F6368] uppercase tracking-wider">
@@ -509,6 +575,7 @@ export function StorageCatalogView() {
                         })}
                       </tbody>
                     </table>
+                    )}
                   </div>
                 )}
               </div>
@@ -539,117 +606,6 @@ export function StorageCatalogView() {
           defaultVoucherType={voucherTarget.defaultType}
           onClose={() => setVoucherTarget(null)}
         />
-      )}
-
-      {/* MODAL THÊM SKU MỚI */}
-      {addSkuProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-black/45 backdrop-blur-[2px]"
-            onClick={() => setAddSkuProduct(null)}
-          />
-          <form
-            onSubmit={handleSubmitAddSku}
-            className="relative z-10 w-full max-w-md rounded-3xl border border-[#E8EAED] bg-white p-6 shadow-2xl space-y-4 text-xs"
-          >
-            <div className="flex items-center justify-between border-b border-[#ECEEF1] pb-3">
-              <h3 className="text-base font-semibold text-[#202124]">
-                Thêm SKU • {addSkuProduct.code}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setAddSkuProduct(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-[#5F6368] hover:bg-[#F1F3F4] cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <label className="block font-medium text-[#3C4043] mb-1">
-                  Tên màu
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newSkuColorName}
-                  onChange={(e) => setNewSkuColorName(e.target.value)}
-                  className="w-full rounded-xl border border-[#DADCE0] px-2.5 py-2 focus:border-[#1A73E8] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-[#3C4043] mb-1">
-                  Mã màu
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newSkuColorCode}
-                  onChange={(e) => setNewSkuColorCode(e.target.value)}
-                  className="w-full rounded-xl border border-[#DADCE0] px-2.5 py-2 font-mono uppercase focus:border-[#1A73E8] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-[#3C4043] mb-1">
-                  Hex
-                </label>
-                <input
-                  type="color"
-                  value={newSkuColorHex}
-                  onChange={(e) => setNewSkuColorHex(e.target.value)}
-                  className="h-9 w-full rounded-xl border border-[#DADCE0] p-1 cursor-pointer"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block font-medium text-[#3C4043] mb-1">
-                  Size
-                </label>
-                <select
-                  value={newSkuSize}
-                  onChange={(e) => setNewSkuSize(e.target.value as SizeCode)}
-                  className="w-full rounded-xl border border-[#DADCE0] px-3 py-2 focus:border-[#1A73E8] focus:outline-none"
-                >
-                  <option value="S">S</option>
-                  <option value="M">M</option>
-                  <option value="L">L</option>
-                  <option value="XL">XL</option>
-                </select>
-              </div>
-              <div>
-                <label className="block font-medium text-[#3C4043] mb-1">
-                  Tồn khởi tạo
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={newSkuStock}
-                  onChange={(e) => setNewSkuStock(e.target.value)}
-                  className="w-full rounded-xl border border-[#DADCE0] px-3 py-2 font-mono focus:border-[#1A73E8] focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setAddSkuProduct(null)}
-                className="rounded-full border border-[#DADCE0] px-4 py-2 font-medium text-[#3C4043] cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                className="rounded-full bg-[#1A73E8] px-5 py-2 font-semibold text-white hover:bg-[#1557B0] cursor-pointer"
-              >
-                Thêm SKU
-              </button>
-            </div>
-          </form>
-        </div>
       )}
 
       {/* MODAL XÁC NHẬN XÓA MỀM / KHÔI PHỤC */}
@@ -727,6 +683,58 @@ export function StorageCatalogView() {
             </div>
           </form>
         </div>
+      )}
+
+      {apiProductModalOpen && (
+        <ApiCreateProductModal
+          onClose={() => setApiProductModalOpen(false)}
+          onCreated={(created) => {
+            setApiProductModalOpen(false);
+            const now = new Date().toISOString();
+            const mappedNew = mapApiDetailToStoreProduct(
+              {
+                product: {
+                  id: created.id,
+                  categoryId: created.categoryId,
+                  name: created.name,
+                  slug: created.slug,
+                  description: created.description,
+                  basePrice: created.basePrice,
+                  discountPercent: 0,
+                  isActive: true,
+                  createdAt: now,
+                  updatedAt: now,
+                  saleStartAt: null,
+                  saleEndAt: null,
+                  deletedAt: null,
+                },
+                skus: [],
+              },
+              created.categoryName
+            );
+            upsertApiProduct(mappedNew);
+            setExpandedIds((prev) => ({ ...prev, [mappedNew.id]: true }));
+            showToast(
+              `Đã tạo sản phẩm "${created.name}" (ID #${created.id}). Bấm "Tạo SKU" trên dòng sản phẩm để thêm biến thể.`
+            );
+            if (/^\d+$/.test(created.id)) {
+              void syncCatalogFromApi(created.id);
+            }
+          }}
+        />
+      )}
+
+      {apiSkuModalTarget && (
+        <ApiCreateSkuModal
+          defaultProductId={apiSkuModalTarget.productId}
+          productName={apiSkuModalTarget.productName}
+          onClose={() => setApiSkuModalTarget(null)}
+          onCreated={(targetProdId) => {
+            setApiSkuModalTarget(null);
+            showToast("Đã tạo Product SKU mới thành công trên hệ thống.");
+            void syncCatalogFromApi(targetProdId || undefined);
+          }}
+        />
       )}
     </div>
   );

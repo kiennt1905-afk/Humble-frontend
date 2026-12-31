@@ -35,9 +35,13 @@ export default function RootLayout({
   return (
     <html
       lang="vi"
+      suppressHydrationWarning
       className={`${beVietnamPro.variable} ${oswald.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-white text-[#141413]">
+      <body
+        suppressHydrationWarning
+        className="min-h-full flex flex-col bg-white text-[#141413]"
+      >
         <StoreProvider>
           <Header />
           <main className="flex-1">{children}</main>

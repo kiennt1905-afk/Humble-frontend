@@ -12,6 +12,7 @@ import { INITIAL_PRODUCTS } from "@/data/products";
 import { DEMO_ACCOUNTS, RegisteredAccount } from "@/data/demoAccounts";
 import { DEMO_STAFF_ACCOUNTS } from "@/data/demoStaff";
 import { brandConfig } from "@/config/brand";
+import { logoutApi, refreshTokenApi } from "@/lib/api/authApi";
 import {
   AuditLogEntry,
   CartItem,
@@ -140,6 +141,7 @@ interface StoreContextValue {
     sku: ProductSKU;
     color: ProductColor;
   } | null;
+  upsertApiProduct: (product: Product) => void;
   addToCart: (
     productId: string,
     skuCode: string,
@@ -150,13 +152,22 @@ interface StoreContextValue {
   clearCart: () => void;
   // Customer Auth
   login: (email: string, password: string) => ActionResult;
+  loginFromApi: (payload: {
+    email?: string;
+    fullName?: string;
+    userId?: string;
+    deviceId?: string;
+    authProvider?: "credentials" | "google" | "facebook";
+  }) => ActionResult;
   loginWithSocial: (provider: "google" | "facebook") => ActionResult;
   register: (payload: {
     fullName: string;
     email: string;
     phone: string;
     password: string;
+    address?: string;
   }) => ActionResult;
+  refreshSession: () => Promise<boolean>;
   updateCustomerProfile: (payload: {
     fullName: string;
     email: string;
@@ -179,6 +190,12 @@ interface StoreContextValue {
   ) => ActionResult;
   // Staff Auth
   staffLogin: (email: string, password: string) => ActionResult;
+  staffLoginFromApi: (payload: {
+    email: string;
+    fullName?: string;
+    userId?: string;
+    role: StaffRole;
+  }) => ActionResult;
   staffLogout: () => void;
   // Staff Luồng 1: POS Bán hàng tại quầy
   posCashCheckout: (payload: {
@@ -575,6 +592,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const upsertApiProduct = useCallback((incoming: Product) => {
+    setProducts((prev) => {
+      const idx = prev.findIndex((p) => p.id === incoming.id);
+      if (idx === -1) {
+        return [incoming, ...prev];
+      }
+      const next = [...prev];
+      next[idx] = incoming;
+      return next;
+    });
+  }, []);
+
   const clearRecentlyViewed = useCallback(() => {
     setRecentlyViewedIds([]);
   }, []);
@@ -762,28 +791,128 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [accounts, mergeGuestCartIntoUser, mergeGuestWishlistIntoUser, showToast]
   );
 
+  const loginFromApi = useCallback(
+    (payload: {
+      email?: string;
+      fullName?: string;
+      userId?: string;
+      deviceId?: string;
+      authProvider?: "credentials" | "google" | "facebook";
+    }): ActionResult => {
+      const normalized = (payload.email ?? "").trim().toLowerCase();
+      const resolvedName =
+        payload.fullName?.trim() ||
+        (normalized ? normalized.split("@")[0] : "") ||
+        "Thành viên";
+      const existing = accounts.find(
+        (acc) =>
+          (payload.userId && acc.id === payload.userId) ||
+          (normalized && acc.email.toLowerCase() === normalized)
+      );
+
+      let safeUser: CustomerUser;
+      if (existing) {
+        const updatedAcc: RegisteredAccount = {
+          ...existing,
+          fullName: payload.fullName?.trim() || existing.fullName,
+          email: normalized || existing.email,
+          authProvider: payload.authProvider ?? existing.authProvider,
+        };
+        setAccounts((prev) =>
+          prev.map((a) => (a.id === updatedAcc.id ? updatedAcc : a))
+        );
+        const { password: _pw, ...rest } = updatedAcc;
+        void _pw;
+        safeUser = rest;
+      } else {
+        const newAcc: RegisteredAccount = {
+          id:
+            payload.userId ||
+            `cust-api-${payload.deviceId ?? Date.now().toString(36)}`,
+          fullName: resolvedName,
+          email: normalized,
+          phone: "",
+          password: "",
+          authProvider: payload.authProvider,
+        };
+        setAccounts((prev) => [...prev, newAcc]);
+        const { password: _pw, ...rest } = newAcc;
+        void _pw;
+        safeUser = rest;
+      }
+
+      const mergeInfo = mergeGuestCartIntoUser(safeUser.id);
+      mergeGuestWishlistIntoUser(safeUser.id);
+      setCurrentStaff(null);
+      setCurrentUser(safeUser);
+
+      if (mergeInfo.mergedUnits > 0 && mergeInfo.previousAccountUnits > 0) {
+        showToast(
+          `Xin chào ${safeUser.fullName}! Đã gộp ${mergeInfo.mergedUnits} sản phẩm từ giỏ tạm vào giỏ tài khoản sẵn có (Tổng: ${mergeInfo.totalUnits} sản phẩm).`,
+          { label: "Xem giỏ hàng", href: "/cart" }
+        );
+      } else if (mergeInfo.mergedUnits > 0) {
+        showToast(
+          `Xin chào ${safeUser.fullName}! Đã tự động chuyển ${mergeInfo.mergedUnits} sản phẩm từ giỏ hàng tạm vào tài khoản của bạn.`,
+          { label: "Xem giỏ hàng", href: "/cart" }
+        );
+      } else {
+        showToast(`Đăng nhập thành công. Xin chào ${safeUser.fullName}!`);
+      }
+
+      return { ok: true };
+    },
+    [accounts, mergeGuestCartIntoUser, mergeGuestWishlistIntoUser, showToast]
+  );
+
   const register = useCallback(
     (payload: {
       fullName: string;
       email: string;
       phone: string;
       password: string;
+      address?: string;
     }): ActionResult => {
       const normalized = payload.email.trim().toLowerCase();
-      if (accounts.some((a) => a.email.toLowerCase() === normalized)) {
-        return { ok: false, message: "Email này đã được đăng ký tài khoản." };
-      }
+      const trimmedAddress = payload.address?.trim();
+      const savedAddress: ShippingAddress | undefined = trimmedAddress
+        ? {
+            fullName: payload.fullName.trim(),
+            phone: payload.phone.trim(),
+            city: "",
+            district: "",
+            ward: "",
+            streetAddress: trimmedAddress,
+          }
+        : undefined;
 
-      const newAcc: RegisteredAccount = {
-        id: `cust-${Date.now().toString(36)}`,
-        fullName: payload.fullName.trim(),
-        email: normalized,
-        phone: payload.phone.trim(),
-        password: payload.password,
-      };
+      const existingAcc = accounts.find(
+        (a) => a.email.toLowerCase() === normalized
+      );
 
-      setAccounts((prev) => [...prev, newAcc]);
-      const { password: _pw, ...safeUser } = newAcc;
+      const activeAcc: RegisteredAccount = existingAcc
+        ? {
+            ...existingAcc,
+            fullName: payload.fullName.trim(),
+            phone: payload.phone.trim(),
+            password: payload.password,
+            ...(savedAddress ? { savedAddress } : {}),
+          }
+        : {
+            id: `cust-${Date.now().toString(36)}`,
+            fullName: payload.fullName.trim(),
+            email: normalized,
+            phone: payload.phone.trim(),
+            password: payload.password,
+            ...(savedAddress ? { savedAddress } : {}),
+          };
+
+      setAccounts((prev) =>
+        existingAcc
+          ? prev.map((a) => (a.id === activeAcc.id ? activeAcc : a))
+          : [...prev, activeAcc]
+      );
+      const { password: _pw, ...safeUser } = activeAcc;
       void _pw;
 
       const mergeInfo = mergeGuestCartIntoUser(safeUser.id);
@@ -804,7 +933,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [accounts, mergeGuestCartIntoUser, mergeGuestWishlistIntoUser, showToast]
   );
 
+  const refreshSession = useCallback(async (): Promise<boolean> => {
+    try {
+      await refreshTokenApi();
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  // Tự động gọi POST /api/v1/auth/refresh-token định kỳ mỗi 12 phút (accessToken sống 15 phút)
+  useEffect(() => {
+    if (!hydrated || (!currentUser && !currentStaff)) return;
+    const intervalId = window.setInterval(() => {
+      void refreshTokenApi().catch(() => undefined);
+    }, 12 * 60 * 1000);
+    return () => window.clearInterval(intervalId);
+  }, [currentStaff, currentUser, hydrated]);
+
   const logout = useCallback(() => {
+    void logoutApi().catch(() => undefined);
     setCurrentUser(null);
     showToast("Đã đăng xuất tài khoản.");
   }, [showToast]);
@@ -987,7 +1135,64 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [showToast, staffAccounts]
   );
 
+  const staffLoginFromApi = useCallback(
+    (payload: {
+      email: string;
+      fullName?: string;
+      userId?: string;
+      role: StaffRole;
+    }): ActionResult => {
+      const normalized = payload.email.trim().toLowerCase();
+      const existing = staffAccounts.find(
+        (s) => s.email.toLowerCase() === normalized
+      );
+
+      const codePrefix =
+        payload.role === "ADMIN"
+          ? "AD"
+          : payload.role === "SM"
+            ? "SM"
+            : "NV";
+
+      const safeStaff: SafeStaffUser = existing
+        ? {
+            id: payload.userId || existing.id,
+            code: existing.code,
+            fullName: payload.fullName?.trim() || existing.fullName,
+            email: normalized,
+            phone: existing.phone,
+            role: payload.role,
+            active: true,
+          }
+        : {
+            id: payload.userId || `staff-api-${Date.now().toString(36)}`,
+            code: `${codePrefix}-${(payload.userId ?? "01").slice(-4).toUpperCase()}`,
+            fullName:
+              payload.fullName?.trim() ||
+              normalized.split("@")[0] ||
+              "Nhân viên",
+            email: normalized,
+            phone: "",
+            role: payload.role,
+            active: true,
+          };
+
+      setCurrentUser(null);
+      setCurrentStaff(safeStaff);
+      const roleLabel =
+        safeStaff.role === "ADMIN"
+          ? "Admin"
+          : safeStaff.role === "SM"
+            ? "Storage Manager"
+            : "Staff";
+      showToast(`Đăng nhập ${roleLabel}: ${safeStaff.fullName}.`);
+      return { ok: true, role: safeStaff.role };
+    },
+    [showToast, staffAccounts]
+  );
+
   const staffLogout = useCallback(() => {
+    void logoutApi().catch(() => undefined);
     setCurrentStaff(null);
     showToast("Đã đăng xuất tài khoản nội bộ.");
   }, [showToast]);
@@ -2034,13 +2239,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       toggleWishlist,
       clearWishlist,
       findSkuDetails,
+      upsertApiProduct,
       addToCart,
       updateCartQuantity,
       removeFromCart,
       clearCart,
       login,
+      loginFromApi,
       loginWithSocial,
       register,
+      refreshSession,
       updateCustomerProfile,
       logout,
       placeOrder,
@@ -2050,6 +2258,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       reorderFromOrder,
       simulateStaffAction,
       staffLogin,
+      staffLoginFromApi,
       staffLogout,
       posCashCheckout,
       posCreateQrOrder,
@@ -2100,13 +2309,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       toggleWishlist,
       clearWishlist,
       findSkuDetails,
+      upsertApiProduct,
       addToCart,
       updateCartQuantity,
       removeFromCart,
       clearCart,
       login,
+      loginFromApi,
       loginWithSocial,
       register,
+      refreshSession,
       updateCustomerProfile,
       logout,
       placeOrder,
@@ -2116,6 +2328,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       reorderFromOrder,
       simulateStaffAction,
       staffLogin,
+      staffLoginFromApi,
       staffLogout,
       posCashCheckout,
       posCreateQrOrder,

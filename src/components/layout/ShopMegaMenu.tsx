@@ -1,8 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { brandConfig } from "@/config/brand";
+import {
+  ApiCategory,
+  classifyCategoryGroup,
+  fetchCategories,
+} from "@/lib/api/catalogApi";
 
 interface ShopMegaMenuProps {
   onOpen: () => void;
@@ -11,9 +16,40 @@ interface ShopMegaMenuProps {
 
 /**
  * Dropdown Mega-Menu khi rê chuột vào chữ "SHOP" trên thanh Header:
- * Nền trắng ngà mờ bán trong suốt để nhìn thấy ảnh Hero mờ nhẹ phía sau.
+ * Chia các mục từ API GET /api/v1/categories thành TOP, BOTTOM và ACCESSORIES.
  */
 export function ShopMegaMenu({ onOpen, onClose }: ShopMegaMenuProps) {
+  const [categories, setCategories] = useState<ApiCategory[]>([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let mounted = true;
+    fetchCategories(controller.signal)
+      .then((list) => {
+        if (mounted) setCategories(list);
+      })
+      .catch(() => {
+        // Bỏ qua lỗi mạng nhẹ ở dropdown
+      });
+    return () => {
+      mounted = false;
+      controller.abort();
+    };
+  }, []);
+
+  const grouped = useMemo(() => {
+    const top: ApiCategory[] = [];
+    const bottom: ApiCategory[] = [];
+    const accessories: ApiCategory[] = [];
+    for (const cat of categories) {
+      const g = classifyCategoryGroup(cat);
+      if (g === "top") top.push(cat);
+      else if (g === "bottom") bottom.push(cat);
+      else accessories.push(cat);
+    }
+    return { top, bottom, accessories };
+  }, [categories]);
+
   return (
     <div
       onMouseEnter={onOpen}
@@ -22,96 +58,77 @@ export function ShopMegaMenu({ onOpen, onClose }: ShopMegaMenuProps) {
     >
       <div className="mx-auto max-w-[1480px] px-10 py-9">
         <div className="grid grid-cols-12 gap-8 items-start">
-          {/* Cụm 4 cột chữ bên trái (7/12 cột) */}
+          {/* Cụm 4 cột bên trái: TOP | BOTTOM | ACCESSORIES | COLLECTION */}
           <div className="col-span-7 grid grid-cols-4 gap-6 [text-shadow:0_1px_12px_rgba(255,255,255,0.65)]">
-            <div className="space-y-6">
-              <div>
-                <Link
-                  href="/products?drop=new"
-                  onClick={onClose}
-                  className="font-display text-sm font-semibold tracking-[0.14em] uppercase text-[#141413] hover:opacity-60 transition-opacity block"
-                >
-                  NEW ARRIVALS
-                </Link>
-              </div>
-              <div>
-                <Link
-                  href="/products?essential=true"
-                  onClick={onClose}
-                  className="font-display text-sm font-semibold tracking-[0.14em] uppercase text-[#141413] hover:opacity-60 transition-opacity block"
-                >
-                  ESSENTIALS
-                </Link>
-              </div>
-            </div>
-
             <div className="space-y-3">
               <Link
-                href="/products?category=tops"
+                href="/products?group=top"
                 onClick={onClose}
                 className="font-display text-sm font-semibold tracking-[0.14em] uppercase text-[#141413] hover:opacity-60 transition-opacity block"
               >
                 TOP
               </Link>
               <ul className="space-y-2 text-xs font-medium tracking-[0.1em] text-[#22211F] uppercase">
-                <li>
-                  <Link
-                    href="/products?category=tops&q=raglan"
-                    onClick={onClose}
-                    className="hover:text-black hover:underline underline-offset-4"
-                  >
-                    RIBBED RAGLAN
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/products?category=tops&gender=women"
-                    onClick={onClose}
-                    className="hover:text-black hover:underline underline-offset-4"
-                  >
-                    BABY TEE
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/products?category=tops&q=tank"
-                    onClick={onClose}
-                    className="hover:text-black hover:underline underline-offset-4"
-                  >
-                    TANKTOP & VEST
-                  </Link>
-                </li>
+                {grouped.top.map((cat) => (
+                  <li key={cat.id}>
+                    <Link
+                      href={`/products?categories=${encodeURIComponent(cat.id)}`}
+                      onClick={onClose}
+                      className="hover:text-black hover:underline underline-offset-4 block uppercase"
+                    >
+                      {cat.name}
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </div>
 
             <div className="space-y-3">
               <Link
-                href="/products?category=bottoms"
+                href="/products?group=bottom"
                 onClick={onClose}
                 className="font-display text-sm font-semibold tracking-[0.14em] uppercase text-[#141413] hover:opacity-60 transition-opacity block"
               >
                 BOTTOM
               </Link>
               <ul className="space-y-2 text-xs font-medium tracking-[0.1em] text-[#22211F] uppercase">
-                <li>
-                  <Link
-                    href="/products?category=bottoms&q=trousers"
-                    onClick={onClose}
-                    className="hover:text-black hover:underline underline-offset-4"
-                  >
-                    TROUSERS
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/products?category=bottoms&q=shorts"
-                    onClick={onClose}
-                    className="hover:text-black hover:underline underline-offset-4"
-                  >
-                    BEADED SHORTS
-                  </Link>
-                </li>
+                {grouped.bottom.map((cat) => (
+                  <li key={cat.id}>
+                    <Link
+                      href={`/products?categories=${encodeURIComponent(cat.id)}`}
+                      onClick={onClose}
+                      className="hover:text-black hover:underline underline-offset-4 block uppercase"
+                    >
+                      {cat.name}
+                    </Link>
+                  </li>
+                ))}
               </ul>
+            </div>
+
+            <div className="space-y-3">
+              <Link
+                href="/products?group=accessories"
+                onClick={onClose}
+                className="font-display text-sm font-semibold tracking-[0.14em] uppercase text-[#141413] hover:opacity-60 transition-opacity block"
+              >
+                ACCESSORIES
+              </Link>
+              {grouped.accessories.length > 0 && (
+                <ul className="space-y-2 text-xs font-medium tracking-[0.1em] text-[#22211F] uppercase">
+                  {grouped.accessories.map((cat) => (
+                    <li key={cat.id}>
+                      <Link
+                        href={`/products?categories=${encodeURIComponent(cat.id)}`}
+                        onClick={onClose}
+                        className="hover:text-black hover:underline underline-offset-4 block uppercase"
+                      >
+                        {cat.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             <div className="space-y-3">
@@ -126,9 +143,9 @@ export function ShopMegaMenu({ onOpen, onClose }: ShopMegaMenuProps) {
                 {brandConfig.collections.map((col) => (
                   <li key={col.slug}>
                     <Link
-                      href={`/products?collection=${col.slug}`}
+                      href="/products"
                       onClick={onClose}
-                      className="hover:text-black hover:underline underline-offset-4 block leading-snug"
+                      className="hover:text-black hover:underline underline-offset-4 block leading-snug uppercase"
                     >
                       {col.name}
                     </Link>
@@ -140,11 +157,7 @@ export function ShopMegaMenu({ onOpen, onClose }: ShopMegaMenuProps) {
 
           {/* Cụm phải (5/12 cột): 2 khung ảnh HOT ITEM và ESSENTIALS */}
           <div className="col-span-5 grid grid-cols-2 gap-5">
-            <Link
-              href={brandConfig.megaMenuSpotlight.hotItem.href}
-              onClick={onClose}
-              className="group block"
-            >
+            <Link href="/products" onClick={onClose} className="group block">
               <div className="aspect-[3/4] w-full overflow-hidden bg-[#E5E1D8]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -158,11 +171,7 @@ export function ShopMegaMenu({ onOpen, onClose }: ShopMegaMenuProps) {
               </p>
             </Link>
 
-            <Link
-              href={brandConfig.megaMenuSpotlight.essentials.href}
-              onClick={onClose}
-              className="group block"
-            >
+            <Link href="/products" onClick={onClose} className="group block">
               <div className="aspect-[3/4] w-full overflow-hidden bg-[#E5E1D8]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
