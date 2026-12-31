@@ -9,6 +9,7 @@ import { CustomerUser, PaymentMethod } from "@/types/store";
 import { formatVND } from "@/lib/format";
 import { brandConfig } from "@/config/brand";
 import { GarmentVisual } from "@/components/product/GarmentVisual";
+import { createOnlineOrderApi } from "@/lib/api/ordersApi";
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -98,7 +99,7 @@ function CheckoutForm({ currentUser }: { currentUser: CustomerUser }) {
       : brandConfig.shippingFee.standard;
   const totalAmount = subtotal + shippingFee;
 
-  const handleConfirmOrder = (e: React.FormEvent) => {
+  const handleConfirmOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -110,11 +111,36 @@ function CheckoutForm({ currentUser }: { currentUser: CustomerUser }) {
       !ward.trim() ||
       !streetAddress.trim()
     ) {
-      setErrorMsg("Vui lòng nhập đầy đủ thông tin người nhận và địa chỉ giao hàng.");
+      setErrorMsg(
+        "Vui lòng nhập đầy đủ thông tin người nhận và địa chỉ giao hàng."
+      );
       return;
     }
 
     setSubmitting(true);
+
+    const apiItems = rows
+      .filter((r) => Boolean(r.sku.apiSkuId))
+      .map((r) => ({
+        skuId: r.sku.apiSkuId as string,
+        quantity: r.item.quantity,
+      }));
+
+    if (apiItems.length > 0) {
+      try {
+        await createOnlineOrderApi({
+          paymentMethod: paymentMethod === "QR" ? "QR_TRANSFER" : "COD",
+          items: apiItems,
+        });
+      } catch (err: unknown) {
+        setSubmitting(false);
+        setErrorMsg(
+          err instanceof Error ? err.message : "Không thể tạo đơn hàng online."
+        );
+        return;
+      }
+    }
+
     const res = placeOrder({
       address: {
         fullName: fullName.trim(),

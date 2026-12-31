@@ -17,7 +17,7 @@ export function RecentlyViewedSection({
   showWhenEmpty = false,
   className = "",
 }: RecentlyViewedSectionProps) {
-  const { hydrated, recentlyViewedProducts, clearRecentlyViewed } = useStore();
+  const { hydrated, recentlyViewedProducts } = useStore();
 
   if (!hydrated) return null;
 
@@ -32,25 +32,10 @@ export function RecentlyViewedSection({
   return (
     <section className={`border-t border-[#E6E4DF] ${className}`}>
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-3 mb-8">
-          <div>
-            <p className="text-[10px] tracking-[0.24em] text-neutral-400 uppercase">
-              RECENTLY VIEWED
-            </p>
-            <h2 className="font-display mt-1 text-xl sm:text-2xl font-medium tracking-[0.06em] uppercase text-[#141413]">
-              SẢN PHẨM ĐÃ XEM GẦN ĐÂY
-            </h2>
-          </div>
-
-          {items.length > 0 && (
-            <button
-              type="button"
-              onClick={clearRecentlyViewed}
-              className="text-[11px] tracking-[0.12em] text-neutral-400 uppercase underline underline-offset-4 hover:text-[#141413] transition-colors cursor-pointer"
-            >
-              Xóa lịch sử xem
-            </button>
-          )}
+        <div className="mb-8">
+          <h2 className="font-display text-xl sm:text-2xl font-medium tracking-[0.06em] uppercase text-[#141413]">
+            SẢN PHẨM ĐÃ XEM GẦN ĐÂY
+          </h2>
         </div>
 
         {items.length === 0 ? (

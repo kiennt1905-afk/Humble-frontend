@@ -21,7 +21,6 @@ interface StaffSidebarLayoutProps {
   staff: SafeStaffUser;
   activeTab: StaffTab;
   onSelectTab: (tab: StaffTab) => void;
-  actionableOnlineCount: number;
   onLogout: () => void;
   children: React.ReactNode;
 }
@@ -45,7 +44,6 @@ export function StaffSidebarLayout({
   staff,
   activeTab,
   onSelectTab,
-  actionableOnlineCount,
   onLogout,
   children,
 }: StaffSidebarLayoutProps) {
@@ -71,7 +69,6 @@ export function StaffSidebarLayout({
       id: "online",
       label: "Theo dõi đơn hàng",
       icon: PackageCheck,
-      badge: actionableOnlineCount,
     },
     { id: "ledger", label: "Sổ kho", icon: Boxes },
   ];

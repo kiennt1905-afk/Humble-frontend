@@ -2,28 +2,44 @@
 
 import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Store } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { ProfileCard } from "@/components/account/ProfileCard";
+import { ChangePasswordCard } from "@/components/account/ChangePasswordCard";
 import { OrderHistoryList } from "@/components/account/OrderHistoryList";
+import { getProfileStatusApi } from "@/lib/api/authApi";
 
 export default function AccountPage() {
   const router = useRouter();
   const {
     hydrated,
     currentUser,
-    orders,
     findSkuDetails,
+    addToCart,
     updateCustomerProfile,
-    reorderFromOrder,
-    staffLogin,
     logout,
+    showToast,
   } = useStore();
 
   useEffect(() => {
     if (hydrated && !currentUser) {
-      router.replace("/login?redirect=/account");
+      router.replace("/login");
     }
+  }, [hydrated, currentUser, router]);
+
+  useEffect(() => {
+    if (!hydrated || !currentUser) return;
+    const controller = new AbortController();
+    getProfileStatusApi(controller.signal)
+      .then((status) => {
+        if (!status.hasPhone || !status.hasAddress) {
+          router.replace("/account/update-profile?next=/account");
+        }
+      })
+      .catch(() => {
+        // Không chuyển hướng nếu BE chưa sẵn sàng hoặc phiên demo local
+      });
+    return () => controller.abort();
   }, [hydrated, currentUser, router]);
 
   if (!hydrated || !currentUser) {
@@ -34,29 +50,12 @@ export default function AccountPage() {
     );
   }
 
-  const providerBadge =
-    currentUser.authProvider === "google"
-      ? "GOOGLE (GMAIL)"
-      : currentUser.authProvider === "facebook"
-        ? "FACEBOOK"
-        : "EMAIL THÀNH VIÊN";
-
-  const myOrders = orders.filter((o) => o.userId === currentUser.id);
-
   return (
     <div className="bg-white">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="border-b border-[#E6E4DF] pb-6 mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2.5">
-              <p className="text-[10px] tracking-[0.22em] text-neutral-400 uppercase">
-                MEMBER ACCOUNT
-              </p>
-              <span className="border border-[#E6E4DF] bg-[#FAF9F7] px-2 py-0.5 text-[10px] tracking-[0.14em] text-neutral-600 uppercase">
-                {providerBadge}
-              </span>
-            </div>
-            <h1 className="font-display mt-1.5 text-3xl sm:text-4xl font-medium tracking-[0.05em] uppercase text-[#141413]">
+            <h1 className="font-display text-3xl sm:text-4xl font-medium tracking-[0.05em] uppercase text-[#141413]">
               TÀI KHOẢN CỦA TÔI
             </h1>
           </div>
@@ -65,20 +64,8 @@ export default function AccountPage() {
             <button
               type="button"
               onClick={() => {
-                staffLogin("staff@humble.vn", "123");
-                router.push("/staff");
-              }}
-              className="font-display inline-flex items-center gap-2 bg-[#141413] px-4 py-2 text-xs tracking-[0.14em] uppercase text-amber-300 hover:bg-neutral-800 transition-colors cursor-pointer"
-            >
-              <Store className="h-3.5 w-3.5" />
-              <span>CHUYỂN SANG ROLE: STAFF →</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
                 logout();
-                router.push("/login");
+                router.replace("/login");
               }}
               className="font-display inline-flex items-center gap-2 border border-[#D5D2CA] px-4 py-2 text-xs tracking-[0.14em] uppercase text-[#141413] hover:border-[#141413] transition-colors cursor-pointer"
             >
@@ -89,20 +76,44 @@ export default function AccountPage() {
         </div>
 
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-5 space-y-6">
             <ProfileCard
               currentUser={currentUser}
               onUpdateProfile={updateCustomerProfile}
+            />
+            <ChangePasswordCard
+              defaultEmail={currentUser.email}
+              isGoogleAccount={currentUser.authProvider === "google"}
+              onPasswordChanged={() => {
+                showToast(
+                  "Đổi mật khẩu thành công. Vui lòng đăng nhập lại bằng mật khẩu mới."
+                );
+                logout();
+                router.replace("/login");
+              }}
             />
           </div>
 
           <div className="lg:col-span-7">
             <OrderHistoryList
-              orders={myOrders}
               findSkuDetails={findSkuDetails}
-              onReorder={(orderId) => {
-                const res = reorderFromOrder(orderId);
-                if (res.ok) router.push("/cart");
+              onReorderItems={(items) => {
+                let addedCount = 0;
+                for (const item of items) {
+                  const matched = findSkuDetails(item.skuCode);
+                  if (!matched) continue;
+                  const res = addToCart(
+                    matched.product.id,
+                    item.skuCode,
+                    item.quantity
+                  );
+                  if (res.ok) addedCount += 1;
+                }
+                if (addedCount > 0) {
+                  router.push("/cart");
+                } else {
+                  showToast("Sản phẩm trong đơn hiện không còn khả dụng để mua lại.");
+                }
               }}
             />
           </div>

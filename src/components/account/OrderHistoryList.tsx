@@ -1,58 +1,157 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Package, QrCode, RefreshCw } from "lucide-react";
-import { Order, ProductColor } from "@/types/store";
-import { formatDateTime, formatVND, ORDER_STATUS_META } from "@/lib/format";
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Package,
+  RefreshCw,
+} from "lucide-react";
+import { ProductColor } from "@/types/store";
+import { formatDateTime, formatVND } from "@/lib/format";
 import { GarmentVisual } from "@/components/product/GarmentVisual";
+import {
+  API_ORDER_STATUS_MAP,
+  API_PAYMENT_METHOD_LABELS,
+  ApiMyOrderDetail,
+  ApiMyOrderSummary,
+  fetchMyOrderDetailApi,
+  fetchMyOrdersApi,
+} from "@/lib/api/ordersApi";
 
 type FilterGroup = "all" | "pending" | "shipping" | "completed" | "cancelled";
 
 interface OrderHistoryListProps {
-  orders: Order[];
   findSkuDetails: (skuCode: string) => { color: ProductColor } | null;
-  onReorder: (orderId: string) => void;
+  onReorderItems?: (items: Array<{ skuCode: string; quantity: number }>) => void;
 }
 
+interface HydratedCustomerOrder {
+  summary: ApiMyOrderSummary;
+  detail: ApiMyOrderDetail | null;
+}
+
+const PAGE_LIMIT = 10;
+
 export function OrderHistoryList({
-  orders,
   findSkuDetails,
-  onReorder,
+  onReorderItems,
 }: OrderHistoryListProps) {
   const [filterGroup, setFilterGroup] = useState<FilterGroup>("all");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [rows, setRows] = useState<HydratedCustomerOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
 
-  const filteredOrders = orders.filter((o) => {
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetchMyOrdersApi({ page, limit: PAGE_LIMIT }, controller.signal)
+      .then(async (listRes) => {
+        if (controller.signal.aborted) return;
+        setTotal(listRes.total);
+        const baseRows: HydratedCustomerOrder[] = listRes.orders.map(
+          (summary) => ({ summary, detail: null })
+        );
+        setRows(baseRows);
+
+        if (listRes.orders.length === 0) {
+          setLoading(false);
+          return;
+        }
+
+        const detailResults = await Promise.allSettled(
+          listRes.orders.map((o) =>
+            fetchMyOrderDetailApi(o.orderId, controller.signal)
+          )
+        );
+        if (controller.signal.aborted) return;
+
+        setRows(
+          listRes.orders.map((summary, idx) => {
+            const res = detailResults[idx];
+            return {
+              summary,
+              detail: res && res.status === "fulfilled" ? res.value : null,
+            };
+          })
+        );
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Không thể tải lịch sử mua hàng."
+        );
+        setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [page, reloadNonce]);
+
+  const handleRefresh = () => {
+    setErrorMsg(null);
+    setLoading(true);
+    setReloadNonce((n) => n + 1);
+  };
+
+  const handleChangePage = (nextPage: number) => {
+    setErrorMsg(null);
+    setLoading(true);
+    setPage(nextPage);
+  };
+
+  const filteredRows = rows.filter(({ detail }) => {
     if (filterGroup === "all") return true;
+    const st = detail?.orderStatus;
+    if (!st) return false;
     if (filterGroup === "pending") {
       return (
-        o.status === "CHO_XAC_NHAN" ||
-        o.status === "CHO_THANH_TOAN" ||
-        o.status === "DA_THANH_TOAN_CHO_XU_LY"
+        st === "PENDING_CONFIRMATION" ||
+        st === "PENDING_PAYMENT" ||
+        st === "PAID_PENDING_PROCESSING"
       );
     }
     if (filterGroup === "shipping") {
-      return o.status === "DANG_CHUAN_BI_HANG" || o.status === "DANG_GIAO_HANG";
+      return st === "PACKING" || st === "READY_TO_SHIP" || st === "SHIPPING";
     }
     if (filterGroup === "completed") {
-      return o.status === "GIAO_THANH_CONG";
+      return st === "DELIVERED" || st === "COMPLETED";
     }
     return (
-      o.status === "DA_HUY_KHACH_HUY" ||
-      o.status === "DA_HUY_HET_HAN" ||
-      o.status === "DA_HUY_SHOP_TU_CHOI" ||
-      o.status === "CHO_HOAN_TIEN" ||
-      o.status === "DA_HOAN_TIEN" ||
-      o.status === "DA_HOAN_TRA"
+      st === "CANCELLED_BY_CUSTOMER" ||
+      st === "CANCELLED_EXPIRED" ||
+      st === "REJECTED_BY_SHOP" ||
+      st === "RETURNED"
     );
   });
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT));
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E6E4DF] pb-4">
-        <h2 className="font-display text-xl font-medium tracking-[0.06em] uppercase text-[#141413]">
-          LỊCH SỬ MUA HÀNG ({orders.length})
-        </h2>
+        <div className="flex items-center gap-3">
+          <h2 className="font-display text-xl font-medium tracking-[0.06em] uppercase text-[#141413]">
+            LỊCH SỬ MUA HÀNG ({total})
+          </h2>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={loading}
+            className="inline-flex items-center gap-1 border border-[#E6E4DF] bg-white px-2.5 py-1 text-[11px] text-neutral-600 hover:border-[#141413] hover:text-[#141413] disabled:opacity-50 cursor-pointer"
+          >
+            <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
+            <span>Làm mới</span>
+          </button>
+        </div>
 
         <div className="flex flex-wrap gap-1.5">
           {[
@@ -78,7 +177,27 @@ export function OrderHistoryList({
         </div>
       </div>
 
-      {filteredOrders.length === 0 ? (
+      {errorMsg && (
+        <div className="border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 flex items-center justify-between gap-3">
+          <span>{errorMsg}</span>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="underline font-medium cursor-pointer"
+          >
+            Thử lại
+          </button>
+        </div>
+      )}
+
+      {loading && rows.length === 0 ? (
+        <div className="border border-[#E6E4DF] bg-[#FAF9F7] py-16 px-4 text-center space-y-2">
+          <Loader2 className="mx-auto h-6 w-6 animate-spin text-neutral-400" />
+          <p className="font-display text-xs tracking-[0.16em] text-neutral-500 uppercase">
+            ĐANG TẢI LỊCH SỬ ĐƠN HÀNG...
+          </p>
+        </div>
+      ) : filteredRows.length === 0 ? (
         <div className="border border-[#E6E4DF] bg-[#FAF9F7] py-16 px-4 text-center space-y-3">
           <Package className="mx-auto h-7 w-7 text-neutral-300 stroke-[1.4]" />
           <p className="font-display text-sm tracking-[0.12em] text-neutral-500 uppercase">
@@ -93,78 +212,95 @@ export function OrderHistoryList({
         </div>
       ) : (
         <div className="space-y-4">
-          {filteredOrders.map((order) => {
-            const meta = ORDER_STATUS_META[order.status];
+          {filteredRows.map(({ summary, detail }) => {
+            const statusMeta = detail?.orderStatus
+              ? API_ORDER_STATUS_MAP[detail.orderStatus]
+              : null;
+            const totalNumber = Number(
+              detail?.totalAmount ?? summary.totalAmount ?? 0
+            );
+            const isCompleted =
+              detail?.orderStatus === "DELIVERED" ||
+              detail?.orderStatus === "COMPLETED";
+
             return (
               <div
-                key={order.id}
+                key={summary.orderId}
                 className="border border-[#E6E4DF] bg-white p-5 hover:border-[#C7C3B9] transition-colors space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EEE9] pb-3">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-display text-base font-medium tracking-[0.05em] text-[#141413]">
-                      {order.id}
-                    </span>
-                    <span className="text-xs text-neutral-300">•</span>
-                    <span className="text-xs text-neutral-500">
-                      {formatDateTime(order.createdAt)}
-                    </span>
-                    <span className="border border-[#E6E4DF] bg-[#FAF9F7] px-2 py-0.5 text-[10px] font-medium text-neutral-600 uppercase">
-                      {order.paymentMethod}
-                    </span>
+                    {detail?.createdAt && (
+                      <span className="text-xs text-neutral-500">
+                        {formatDateTime(detail.createdAt)}
+                      </span>
+                    )}
+                    {detail?.paymentMethod && (
+                      <span className="border border-[#E6E4DF] bg-[#FAF9F7] px-2 py-0.5 text-[10px] font-medium text-neutral-600 uppercase">
+                        {API_PAYMENT_METHOD_LABELS[detail.paymentMethod] ??
+                          detail.paymentMethod}
+                      </span>
+                    )}
+                    {(detail?.trackingCode || summary.trackingCode) && (
+                      <span className="font-mono text-[11px] text-neutral-500">
+                        Vận đơn: {detail?.trackingCode ?? summary.trackingCode}
+                      </span>
+                    )}
                   </div>
 
-                  <span
-                    className={`border px-2.5 py-1 text-[10px] font-semibold tracking-[0.12em] uppercase ${meta.badgeClass}`}
-                  >
-                    {meta.label}
-                  </span>
+                  {statusMeta && (
+                    <span
+                      className={`border px-2.5 py-1 text-[10px] font-semibold tracking-[0.12em] uppercase ${statusMeta.badgeClass}`}
+                    >
+                      {statusMeta.label}
+                    </span>
+                  )}
                 </div>
 
-                <div className="divide-y divide-[#F5F3EE]">
-                  {order.items.map((it) => {
-                    const liveThumb =
-                      it.imageUrl ??
-                      findSkuDetails(it.sku)?.color.images?.[0];
-                    return (
-                      <div
-                        key={it.sku}
-                        className="flex items-center gap-3.5 py-2.5 first:pt-0 last:pb-0"
-                      >
-                        <Link
-                          href={`/products/${it.productSlug}`}
-                          className="h-16 w-12 shrink-0 overflow-hidden bg-[#F7F6F3]"
+                {detail?.items && detail.items.length > 0 ? (
+                  <div className="divide-y divide-[#F5F3EE]">
+                    {detail.items.map((it) => {
+                      const matched = findSkuDetails(it.skuCodeSnapshot);
+                      const liveThumb = matched?.color.images?.[0];
+                      const unitPrice = Number(it.unitPriceSnapshot || 0);
+                      return (
+                        <div
+                          key={it.id}
+                          className="flex items-center gap-3.5 py-2.5 first:pt-0 last:pb-0"
                         >
-                          <GarmentVisual
-                            silhouette={it.silhouette}
-                            colorHex={it.colorHex}
-                            colorName={it.colorName}
-                            imageUrl={liveThumb}
-                            compact
-                            className="h-full w-full"
-                          />
-                        </Link>
-                        <div className="flex-1 min-w-0 text-xs">
-                          <Link
-                            href={`/products/${it.productSlug}`}
-                            className="font-display text-sm font-normal tracking-[0.04em] text-[#141413] uppercase hover:underline truncate block"
-                          >
-                            {it.productName}
-                          </Link>
-                          <p className="text-neutral-500">
-                            {it.colorName} / Size {it.size} ×{" "}
-                            <strong className="text-[#141413]">
-                              {it.quantity}
-                            </strong>
-                          </p>
+                          <div className="h-16 w-12 shrink-0 overflow-hidden bg-[#F7F6F3]">
+                            <GarmentVisual
+                              silhouette="shirt"
+                              colorHex={matched?.color.hex ?? "#141413"}
+                              colorName={it.colorSnapshot}
+                              imageUrl={liveThumb}
+                              compact
+                              className="h-full w-full"
+                            />
+                          </div>
+                          <div className="flex-1 min-w-0 text-xs">
+                            <p className="font-display text-sm font-normal tracking-[0.04em] text-[#141413] uppercase truncate">
+                              {it.productNameSnapshot}
+                            </p>
+                            <p className="text-neutral-500">
+                              {it.colorSnapshot} / Size {it.sizeSnapshot} ×{" "}
+                              <strong className="text-[#141413]">
+                                {it.quantity}
+                              </strong>
+                            </p>
+                          </div>
+                          <div className="text-xs font-medium text-[#141413]">
+                            {formatVND(unitPrice * it.quantity)}
+                          </div>
                         </div>
-                        <div className="text-xs font-medium text-[#141413]">
-                          {formatVND(it.unitPrice * it.quantity)}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-neutral-400">
+                    Đang tải danh sách sản phẩm trong đơn...
+                  </p>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#F0EEE9] pt-3.5">
                   <div>
@@ -172,32 +308,34 @@ export function OrderHistoryList({
                       Tổng thanh toán:
                     </span>
                     <span className="font-display text-base font-medium text-[#141413]">
-                      {formatVND(order.totalAmount)}
+                      {formatVND(totalNumber)}
                     </span>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {order.status === "CHO_THANH_TOAN" && (
-                      <Link
-                        href={`/checkout/qr/${order.id}`}
-                        className="font-display inline-flex items-center gap-1.5 bg-[#141413] px-3.5 py-2 text-[11px] tracking-[0.14em] text-white uppercase hover:bg-neutral-800"
-                      >
-                        <QrCode className="h-3.5 w-3.5" />
-                        <span>Quét mã QR</span>
-                      </Link>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => onReorder(order.id)}
-                      className="font-display inline-flex items-center gap-1.5 border border-[#D5D2CA] px-3 py-2 text-[11px] tracking-[0.12em] text-neutral-700 uppercase hover:border-[#141413] hover:text-[#141413] cursor-pointer"
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      <span>Mua lại</span>
-                    </button>
+                    {isCompleted &&
+                      onReorderItems &&
+                      detail?.items &&
+                      detail.items.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onReorderItems(
+                              detail.items.map((it) => ({
+                                skuCode: it.skuCodeSnapshot,
+                                quantity: it.quantity,
+                              }))
+                            )
+                          }
+                          className="font-display inline-flex items-center gap-1.5 border border-[#D5D2CA] px-3 py-2 text-[11px] tracking-[0.12em] text-neutral-700 uppercase hover:border-[#141413] hover:text-[#141413] cursor-pointer"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          <span>Mua lại</span>
+                        </button>
+                      )}
 
                     <Link
-                      href={`/orders/${order.id}`}
+                      href={`/orders/${summary.orderId}`}
                       className="font-display inline-flex items-center gap-1 border border-[#141413] px-3.5 py-2 text-[11px] tracking-[0.12em] text-[#141413] uppercase hover:bg-[#141413] hover:text-white transition-colors"
                     >
                       <span>Chi tiết</span>
@@ -208,6 +346,34 @@ export function OrderHistoryList({
               </div>
             );
           })}
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-2 text-xs">
+              <span className="text-neutral-500">
+                Trang {page} / {totalPages}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={page <= 1 || loading}
+                  onClick={() => handleChangePage(page - 1)}
+                  className="inline-flex items-center gap-1 border border-[#D5D2CA] px-3 py-1.5 text-neutral-700 hover:border-[#141413] disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <span>Trước</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={page >= totalPages || loading}
+                  onClick={() => handleChangePage(page + 1)}
+                  className="inline-flex items-center gap-1 border border-[#D5D2CA] px-3 py-1.5 text-neutral-700 hover:border-[#141413] disabled:opacity-40 cursor-pointer"
+                >
+                  <span>Sau</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

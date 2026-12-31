@@ -311,7 +311,7 @@ export default function CartPage() {
                     <span>
                       Hỗ trợ đổi size / sản phẩm trong vòng <strong>07 ngày</strong> (kèm video mở hộp).{" "}
                       <Link
-                        href="/policies#return-policy"
+                        href="/faq#return-policy"
                         className="underline underline-offset-2 text-[#141413]"
                       >
                         Xem chi tiết

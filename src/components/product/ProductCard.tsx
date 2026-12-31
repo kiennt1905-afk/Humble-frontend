@@ -3,16 +3,10 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Heart } from "lucide-react";
-import { GenderTarget, Product } from "@/types/store";
+import { Product } from "@/types/store";
 import { formatVND } from "@/lib/format";
 import { useStore } from "@/context/StoreContext";
 import { GarmentVisual } from "./GarmentVisual";
-
-const GENDER_LABELS: Record<GenderTarget, string> = {
-  men: "NAM",
-  women: "NỮ",
-  unisex: "UNISEX",
-};
 
 export function ProductCard({ product }: { product: Product }) {
   const { isInWishlist, toggleWishlist } = useStore();
@@ -110,17 +104,12 @@ export function ProductCard({ product }: { product: Product }) {
       </div>
 
       <div className="mt-3.5 flex flex-col gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <Link
-            href={`/products/${product.slug}?color=${activeColor?.code ?? ""}`}
-            className="font-display text-[14px] sm:text-[15px] font-normal tracking-[0.05em] text-[#141413] uppercase group-hover:opacity-70 transition-opacity line-clamp-1"
-          >
-            {product.name}
-          </Link>
-          <span className="shrink-0 text-[10px] tracking-[0.14em] text-neutral-400 uppercase">
-            {GENDER_LABELS[product.gender ?? "unisex"]}
-          </span>
-        </div>
+        <Link
+          href={`/products/${product.slug}?color=${activeColor?.code ?? ""}`}
+          className="font-display text-[14px] sm:text-[15px] font-normal tracking-[0.05em] text-[#141413] uppercase group-hover:opacity-70 transition-opacity line-clamp-1"
+        >
+          {product.name}
+        </Link>
 
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">

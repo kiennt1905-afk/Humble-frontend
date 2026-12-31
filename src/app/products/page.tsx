@@ -1,169 +1,292 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ShoppingBag, SlidersHorizontal } from "lucide-react";
-import { brandConfig } from "@/config/brand";
+import {
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  ShoppingBag,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useStore } from "@/context/StoreContext";
-import { ProductCard } from "@/components/product/ProductCard";
+import {
+  ApiCategory,
+  ApiProductListItem,
+  classifyCategoryGroup,
+  fetchCategories,
+  fetchProducts,
+  groupApiProductsById,
+} from "@/lib/api/catalogApi";
+import { ApiProductCard } from "@/components/product/ApiProductCard";
 import { RecentlyViewedSection } from "@/components/product/RecentlyViewedSection";
-import { ShopFilterSidebar } from "@/components/product/ShopFilterSidebar";
+import {
+  CategoryGroupKey,
+  ShopFilterSidebar,
+} from "@/components/product/ShopFilterSidebar";
+import {
+  ShopSortAndPriceFilter,
+  ShopSortOption,
+} from "@/components/product/ShopSortAndPriceFilter";
 import { FloatingCartButton } from "@/components/layout/FloatingCartButton";
+
+const PAGE_LIMIT = 10;
+const DEFAULT_MIN_PRICE = 0;
+const DEFAULT_MAX_PRICE = 2000000;
+
+function parseGroupParam(raw: string | null): CategoryGroupKey | null {
+  if (raw === "top" || raw === "bottom" || raw === "accessories") return raw;
+  return null;
+}
 
 function CatalogContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { products, cart } = useStore();
+  const { cart } = useStore();
 
-  const activeCategory = searchParams.get("category") ?? "all";
-  const activeGender = searchParams.get("gender") ?? "all";
-  const activeCollection = searchParams.get("collection") ?? "";
-  const onlyNewDrop = searchParams.get("drop") === "new";
-  const onlyEssentials = searchParams.get("essential") === "true";
-  const urlQuery = searchParams.get("q") ?? "";
+  const activeCategoryId = searchParams.get("categories");
+  const activeGroup = parseGroupParam(searchParams.get("group"));
+  const rawPage = Number(searchParams.get("page") ?? "1");
+  const currentPage =
+    Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1;
+  const urlQuery = (searchParams.get("q") ?? "").trim().toLowerCase();
 
-  const [query, setQuery] = useState(urlQuery);
-  const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery);
-  if (urlQuery !== prevUrlQuery) {
-    setPrevUrlQuery(urlQuery);
-    setQuery(urlQuery);
-  }
+  const [categories, setCategories] = useState<ApiCategory[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
 
-  const [sortBy, setSortBy] = useState<"featured" | "price-asc" | "price-desc">(
-    "featured"
-  );
+  const [apiProducts, setApiProducts] = useState<ApiProductListItem[]>([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+
+  const [sortBy, setSortBy] = useState<ShopSortOption>("default");
+  const [minPrice, setMinPrice] = useState<number>(DEFAULT_MIN_PRICE);
+  const [maxPrice, setMaxPrice] = useState<number>(DEFAULT_MAX_PRICE);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   const totalCartUnits = cart.reduce((sum, item) => sum + item.quantity, 0);
 
-  const applyFilterParams = (updates: Record<string, string | null>) => {
+  // 1. Call API GET /api/v1/categories
+  useEffect(() => {
+    const controller = new AbortController();
+    let mounted = true;
+
+    fetchCategories(controller.signal)
+      .then((list) => {
+        if (!mounted) return;
+        setCategories(list);
+        setCategoriesError(null);
+      })
+      .catch((err: unknown) => {
+        if (!mounted || controller.signal.aborted) return;
+        setCategoriesError(
+          err instanceof Error ? err.message : "Không thể tải danh mục."
+        );
+      })
+      .finally(() => {
+        if (mounted) setCategoriesLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+      controller.abort();
+    };
+  }, [reloadNonce]);
+
+  // Xác định tham số categories gửi lên API khi user chọn nhóm lớn (TOP/BOTTOM/ACCESSORIES) hoặc mục con
+  const resolvedGroupCategoryIds = useMemo(() => {
+    if (!activeGroup) return null;
+    return categories
+      .filter((c) => classifyCategoryGroup(c) === activeGroup)
+      .map((c) => c.id);
+  }, [activeGroup, categories]);
+
+  // 2. Call API GET /api/v1/products?page=1&limit=10 (chỉ thêm &categories=... khi user chọn mục hoặc nhóm)
+  useEffect(() => {
+    // Nếu đang lọc theo group (TOP/BOTTOM/ACCESSORIES) thì đợi tải xong categories
+    if (activeGroup && categoriesLoading) return;
+
+    const controller = new AbortController();
+    let mounted = true;
+
+    // Nếu nhóm (VD: ACCESSORIES) hiện chưa có danh mục nào từ API -> trả mảng rỗng
+    if (
+      !activeCategoryId &&
+      activeGroup &&
+      resolvedGroupCategoryIds &&
+      resolvedGroupCategoryIds.length === 0
+    ) {
+      const frameId = window.requestAnimationFrame(() => {
+        if (!mounted) return;
+        setApiProducts([]);
+        setProductsError(null);
+        setProductsLoading(false);
+      });
+      return () => {
+        mounted = false;
+        window.cancelAnimationFrame(frameId);
+      };
+    }
+
+    const categoriesParam = activeCategoryId
+      ? activeCategoryId
+      : resolvedGroupCategoryIds && resolvedGroupCategoryIds.length > 0
+        ? resolvedGroupCategoryIds.join(",")
+        : null;
+
+    fetchProducts(
+      {
+        page: currentPage,
+        limit: PAGE_LIMIT,
+        categories: categoriesParam,
+      },
+      controller.signal
+    )
+      .then((list) => {
+        if (!mounted) return;
+        setApiProducts(list);
+        setProductsError(null);
+      })
+      .catch((err: unknown) => {
+        if (!mounted || controller.signal.aborted) return;
+        setProductsError(
+          err instanceof Error
+            ? err.message
+            : "Không thể tải danh sách sản phẩm."
+        );
+      })
+      .finally(() => {
+        if (mounted) setProductsLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+      controller.abort();
+    };
+  }, [
+    activeCategoryId,
+    activeGroup,
+    categoriesLoading,
+    currentPage,
+    reloadNonce,
+    resolvedGroupCategoryIds,
+  ]);
+
+  const maxPriceLimit = useMemo(() => {
+    const highest = apiProducts.reduce(
+      (max, p) => Math.max(max, Number(p.basePrice) || 0),
+      0
+    );
+    if (highest <= DEFAULT_MAX_PRICE) return DEFAULT_MAX_PRICE;
+    return Math.ceil(highest / 100000) * 100000;
+  }, [apiProducts]);
+
+  const handleSelectAll = () => {
+    const isAlreadyAll =
+      !activeCategoryId && !activeGroup && !urlQuery && currentPage === 1;
+    setSortBy("default");
+    setMinPrice(DEFAULT_MIN_PRICE);
+    setMaxPrice(maxPriceLimit);
+    if (!isAlreadyAll) {
+      setProductsLoading(true);
+      router.push("/products");
+    }
+    setMobileFilterOpen(false);
+  };
+
+  const handleSelectGroup = (group: CategoryGroupKey) => {
+    if (activeGroup === group && !activeCategoryId) {
+      setMobileFilterOpen(false);
+      return;
+    }
+    setProductsLoading(true);
+    router.push(`/products?group=${group}`);
+    setMobileFilterOpen(false);
+  };
+
+  const handleSelectCategory = (categoryId: string) => {
+    if (activeCategoryId === categoryId) {
+      setMobileFilterOpen(false);
+      return;
+    }
+    setProductsLoading(true);
+    router.push(`/products?categories=${encodeURIComponent(categoryId)}`);
+    setMobileFilterOpen(false);
+  };
+
+  const handleChangePage = (nextPage: number) => {
+    if (nextPage < 1) return;
+    setProductsLoading(true);
     const params = new URLSearchParams(searchParams.toString());
-    for (const [k, v] of Object.entries(updates)) {
-      if (!v || v === "all") {
-        params.delete(k);
-      } else {
-        params.set(k, v);
-      }
+    if (nextPage === 1) {
+      params.delete("page");
+    } else {
+      params.set("page", String(nextPage));
     }
     const qs = params.toString();
     router.push(qs ? `/products?${qs}` : "/products");
-    setMobileFilterOpen(false);
   };
 
-  const resetAllFilters = () => {
-    setQuery("");
-    router.push("/products");
-    setMobileFilterOpen(false);
+  const effectiveMaxPrice = Math.min(maxPrice, maxPriceLimit);
+
+  const displayedProducts = useMemo(() => {
+    const grouped = groupApiProductsById(apiProducts);
+    const filtered = grouped.filter((p) => {
+      const priceNum = Number(p.basePrice) || 0;
+      if (priceNum < minPrice || priceNum > effectiveMaxPrice) return false;
+      if (!urlQuery) return true;
+      return (
+        p.name.toLowerCase().includes(urlQuery) ||
+        p.slug.toLowerCase().includes(urlQuery) ||
+        p.variants.some((v) => v.colorCode.toLowerCase().includes(urlQuery))
+      );
+    });
+
+    if (sortBy === "newest") {
+      return [...filtered].sort(
+        (a, b) => (Number(b.productId) || 0) - (Number(a.productId) || 0)
+      );
+    }
+    if (sortBy === "price-asc") {
+      return [...filtered].sort(
+        (a, b) => (Number(a.basePrice) || 0) - (Number(b.basePrice) || 0)
+      );
+    }
+    if (sortBy === "price-desc") {
+      return [...filtered].sort(
+        (a, b) => (Number(b.basePrice) || 0) - (Number(a.basePrice) || 0)
+      );
+    }
+    return filtered;
+  }, [apiProducts, effectiveMaxPrice, minPrice, sortBy, urlQuery]);
+
+  const handleResetSortAndPrice = () => {
+    setSortBy("default");
+    setMinPrice(DEFAULT_MIN_PRICE);
+    setMaxPrice(maxPriceLimit);
   };
-
-  const selectedCollectionMeta = useMemo(
-    () =>
-      brandConfig.collections.find((col) => col.slug === activeCollection) ??
-      null,
-    [activeCollection]
-  );
-
-  const filteredProducts = useMemo(() => {
-    return products
-      .filter((p) => {
-        if (p.isDiscontinued) return false;
-        const prodGender = p.gender ?? "unisex";
-
-        if (activeGender === "men") {
-          if (prodGender !== "men" && prodGender !== "unisex") return false;
-        } else if (activeGender === "women") {
-          if (prodGender !== "women" && prodGender !== "unisex") return false;
-        } else if (activeGender === "unisex") {
-          if (prodGender !== "unisex") return false;
-        }
-
-        if (activeCollection && p.collectionSlug !== activeCollection) {
-          return false;
-        }
-        if (activeCategory !== "all" && p.category !== activeCategory) {
-          return false;
-        }
-        if (onlyNewDrop && !p.isNewDrop) {
-          return false;
-        }
-        if (onlyEssentials && !p.isEssential) {
-          return false;
-        }
-        if (query.trim()) {
-          const q = query.trim().toLowerCase();
-          const matchName = p.name.toLowerCase().includes(q);
-          const matchCode = p.code.toLowerCase().includes(q);
-          const matchCollection = p.collection.toLowerCase().includes(q);
-          const matchSku = p.skus.some((s) => s.sku.toLowerCase().includes(q));
-          return matchName || matchCode || matchCollection || matchSku;
-        }
-        return true;
-      })
-      .sort((a, b) => {
-        if (sortBy === "price-asc") return a.price - b.price;
-        if (sortBy === "price-desc") return b.price - a.price;
-
-        if (activeGender === "men" || activeGender === "women") {
-          const aExact = (a.gender ?? "unisex") === activeGender ? 0 : 1;
-          const bExact = (b.gender ?? "unisex") === activeGender ? 0 : 1;
-          if (aExact !== bExact) return aExact - bExact;
-        }
-        return 0;
-      });
-  }, [
-    products,
-    activeGender,
-    activeCollection,
-    activeCategory,
-    onlyNewDrop,
-    onlyEssentials,
-    query,
-    sortBy,
-  ]);
-
-  const isShopAllActive =
-    activeCategory === "all" &&
-    !activeCollection &&
-    !onlyNewDrop &&
-    !onlyEssentials;
-
-  const headingLabel = useMemo(() => {
-    if (selectedCollectionMeta) return selectedCollectionMeta.name;
-    if (onlyNewDrop) return "NEW ARRIVALS";
-    if (onlyEssentials) return "ESSENTIALS";
-    const cat = brandConfig.categories.find((c) => c.id === activeCategory);
-    return cat?.enLabel ?? "ALL ITEMS";
-  }, [activeCategory, onlyEssentials, onlyNewDrop, selectedCollectionMeta]);
 
   return (
     <div className="bg-white min-h-screen">
-      {/* Thanh Header rút gọn chỉ hiện trên Mobile/Tablet (< lg) */}
-      <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#E6E4DF] bg-white/95 backdrop-blur-md px-4 lg:hidden">
+      {/* Thanh mở bộ lọc rút gọn trên Mobile/Tablet (< lg) */}
+      <div className="flex h-11 items-center justify-between border-b border-[#EFECE6] bg-white px-4 lg:hidden">
         <button
           type="button"
           onClick={() => setMobileFilterOpen(true)}
           className="inline-flex items-center gap-1.5 text-xs font-medium tracking-[0.14em] uppercase text-[#141413] cursor-pointer"
         >
-          <SlidersHorizontal className="h-4 w-4 stroke-[1.6]" />
+          <SlidersHorizontal className="h-3.5 w-3.5 stroke-[1.6]" />
           <span>FILTER</span>
         </button>
-
-        <Link href="/" className="inline-block">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={brandConfig.logos.black}
-            alt={brandConfig.name}
-            className="h-4 w-auto object-contain"
-          />
-        </Link>
 
         <Link
           href="/cart"
           className="relative inline-flex items-center gap-1 text-xs font-medium text-[#141413]"
           aria-label="Giỏ hàng"
         >
-          <ShoppingBag className="h-[19px] w-[19px] stroke-[1.6]" />
+          <ShoppingBag className="h-4 w-4 stroke-[1.6]" />
           <span className="text-[11px]">({totalCartUnits})</span>
         </Link>
       </div>
@@ -175,121 +298,162 @@ function CatalogContent() {
             className="fixed inset-0 bg-black/45"
             onClick={() => setMobileFilterOpen(false)}
           />
-          <aside className="relative z-10 h-full w-72 max-w-[85vw] bg-white px-6 py-7 shadow-2xl">
+          <aside className="relative z-10 h-full w-72 max-w-[85vw] overflow-hidden bg-white shadow-2xl">
             <ShopFilterSidebar
-              activeCategory={activeCategory}
-              onlyNewDrop={onlyNewDrop}
-              onlyEssentials={onlyEssentials}
-              isShopAllActive={isShopAllActive}
-              onApplyFilter={applyFilterParams}
+              categories={categories}
+              categoriesLoading={categoriesLoading}
+              activeCategoryId={activeCategoryId}
+              activeGroup={activeGroup}
+              onSelectAll={handleSelectAll}
+              onSelectGroup={handleSelectGroup}
+              onSelectCategory={handleSelectCategory}
               onCloseMobile={() => setMobileFilterOpen(false)}
             />
           </aside>
         </div>
       )}
 
-      {/* Bố cục chính Desktop: Trái là Sidebar Filter | Giữa là Lưới 3 cột có kẻ sọc | Phải chừa khoảng trắng cho nút Giỏ hàng */}
-      <div className="mx-auto flex max-w-[1600px] flex-col lg:flex-row">
-        <aside className="hidden lg:block lg:w-64 xl:w-72 shrink-0 lg:sticky lg:top-0 lg:h-svh border-r border-[#EFECE6] bg-white px-8 py-9">
+      {/* Bố cục chính Desktop — full-width để sidebar sát mép trái màn hình */}
+      <div className="flex w-full flex-col lg:flex-row">
+        <aside className="hidden lg:block lg:w-64 xl:w-72 shrink-0 lg:sticky lg:top-16 lg:h-[calc(100svh-4rem)] overflow-hidden border-r border-[#EFECE6] bg-white">
           <ShopFilterSidebar
-            activeCategory={activeCategory}
-            onlyNewDrop={onlyNewDrop}
-            onlyEssentials={onlyEssentials}
-            isShopAllActive={isShopAllActive}
-            onApplyFilter={applyFilterParams}
+            categories={categories}
+            categoriesLoading={categoriesLoading}
+            activeCategoryId={activeCategoryId}
+            activeGroup={activeGroup}
+            onSelectAll={handleSelectAll}
+            onSelectGroup={handleSelectGroup}
+            onSelectCategory={handleSelectCategory}
             onCloseMobile={() => setMobileFilterOpen(false)}
           />
         </aside>
 
-        <div className="flex-1 px-4 py-8 sm:px-8 lg:pl-10 lg:pr-8 lg:py-9">
-          <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#EFECE6] pb-5">
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2 text-[10px] tracking-[0.22em] text-neutral-400 uppercase">
-                <span>{brandConfig.name}</span>
-                {activeGender !== "all" && (
-                  <>
-                    <span>•</span>
-                    <span className="text-[#141413] font-medium">
-                      {activeGender === "men"
-                        ? "NAM"
-                        : activeGender === "women"
-                          ? "NỮ"
-                          : "UNISEX"}
-                    </span>
-                  </>
+        <div className="flex-1 min-w-0 px-4 py-8 sm:px-8 lg:pl-10 lg:pr-8 lg:py-9">
+          <div className="mx-auto max-w-[1360px]">
+            <div className="mb-8 flex items-center justify-end border-b border-[#EFECE6] pb-5">
+              <div className="shrink-0">
+                <ShopSortAndPriceFilter
+                  sortBy={sortBy}
+                  minLimit={DEFAULT_MIN_PRICE}
+                  maxLimit={maxPriceLimit}
+                  minPrice={minPrice}
+                  maxPrice={effectiveMaxPrice}
+                  onApply={({
+                    sortBy: nextSort,
+                    minPrice: nextMin,
+                    maxPrice: nextMax,
+                  }) => {
+                    setSortBy(nextSort);
+                    setMinPrice(nextMin);
+                    setMaxPrice(nextMax);
+                  }}
+                  onReset={handleResetSortAndPrice}
+                />
+              </div>
+            </div>
+
+            {(categoriesError || productsError) && (
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+                <span>{productsError ?? categoriesError}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProductsLoading(true);
+                    setCategoriesLoading(true);
+                    setReloadNonce((n) => n + 1);
+                  }}
+                  className="inline-flex items-center gap-1.5 border border-red-300 bg-white px-3 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100 cursor-pointer"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  <span>Thử lại</span>
+                </button>
+              </div>
+            )}
+
+            {productsLoading ? (
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-6 py-4">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div key={idx} className="space-y-3 animate-pulse">
+                    <div className="aspect-[3/4] w-full bg-[#F2F0EC]" />
+                    <div className="h-4 w-3/4 bg-[#F2F0EC]" />
+                    <div className="h-3 w-1/3 bg-[#F2F0EC]" />
+                  </div>
+                ))}
+              </div>
+            ) : displayedProducts.length === 0 ? (
+              <div className="border border-[#E6E4DF] bg-[#FAF9F7] py-20 text-center">
+                <p className="font-display text-sm tracking-[0.14em] text-neutral-500 uppercase">
+                  KHÔNG CÓ SẢN PHẨM PHÙ HỢP
+                </p>
+                {(activeCategoryId || activeGroup) && (
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleSelectAll}
+                      className="font-display border border-[#141413] px-6 py-2.5 text-xs tracking-[0.14em] uppercase hover:bg-[#141413] hover:text-white transition-colors cursor-pointer"
+                    >
+                      XEM TẤT CẢ SẢN PHẨM
+                    </button>
+                  </div>
                 )}
               </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[0.05em] uppercase text-[#141413]">
-                {headingLabel}
-              </h1>
-              {selectedCollectionMeta && (
-                <p className="max-w-2xl text-xs text-neutral-600 leading-relaxed">
-                  {selectedCollectionMeta.description}
-                </p>
-              )}
-            </div>
+            ) : (
+              <>
+                <div className="-mx-3 sm:-mx-5 lg:-mx-6 grid grid-cols-2 lg:grid-cols-3 border-b border-[#C9C5BC]">
+                  {displayedProducts.map((item, idx) => {
+                    const total = displayedProducts.length;
+                    const lastRowStart2 = Math.floor((total - 1) / 2) * 2;
+                    const lastRowStart3 = Math.floor((total - 1) / 3) * 3;
 
-            <div className="flex flex-wrap items-center gap-4 shrink-0">
-              <span className="text-[11px] tracking-[0.14em] text-neutral-400 uppercase">
-                {filteredProducts.length} THIẾT KẾ
-              </span>
-              <select
-                value={sortBy}
-                onChange={(e) =>
-                  setSortBy(
-                    e.target.value as "featured" | "price-asc" | "price-desc"
-                  )
-                }
-                className="border border-[#E6E4DF] bg-white px-3 py-1.5 text-xs text-[#141413] focus:border-[#141413] focus:outline-none"
-              >
-                <option value="featured">Mặc định (Mới nhất)</option>
-                <option value="price-asc">Giá: Thấp → Cao</option>
-                <option value="price-desc">Giá: Cao → Thấp</option>
-              </select>
-            </div>
-          </div>
+                    const borderClasses = [
+                      idx % 2 === 0 ? "border-r" : "border-r-0",
+                      idx < lastRowStart2 ? "border-b" : "border-b-0",
+                      idx % 3 !== 2 ? "lg:border-r" : "lg:border-r-0",
+                      idx < lastRowStart3 ? "lg:border-b" : "lg:border-b-0",
+                    ].join(" ");
 
-          {filteredProducts.length === 0 ? (
-            <div className="border border-[#E6E4DF] bg-[#FAF9F7] py-20 text-center">
-              <p className="font-display text-sm tracking-[0.14em] text-neutral-500 uppercase">
-                KHÔNG TÌM THẤY SẢN PHẨM PHÙ HỢP VỚI BỘ LỌC
-              </p>
-              <button
-                type="button"
-                onClick={resetAllFilters}
-                className="font-display mt-4 border border-[#141413] px-6 py-2.5 text-xs tracking-[0.14em] uppercase hover:bg-[#141413] hover:text-white transition-colors cursor-pointer"
-              >
-                XEM TẤT CẢ SẢN PHẨM
-              </button>
-            </div>
-          ) : (
-            <div className="-mx-3 sm:-mx-5 lg:-mx-6 grid grid-cols-2 lg:grid-cols-3 border-b border-[#C9C5BC]">
-              {filteredProducts.map((product, idx) => {
-                const total = filteredProducts.length;
-                const lastRowStart2 = Math.floor((total - 1) / 2) * 2;
-                const lastRowStart3 = Math.floor((total - 1) / 3) * 3;
+                    return (
+                      <div
+                        key={item.productId}
+                        className={`border-[#C9C5BC] px-3 py-6 sm:px-5 sm:py-7 lg:px-6 lg:py-8 ${borderClasses}`}
+                      >
+                        <ApiProductCard item={item} />
+                      </div>
+                    );
+                  })}
+                </div>
 
-                const borderClasses = [
-                  idx % 2 === 0 ? "border-r" : "border-r-0",
-                  idx < lastRowStart2 ? "border-b" : "border-b-0",
-                  idx % 3 !== 2 ? "lg:border-r" : "lg:border-r-0",
-                  idx < lastRowStart3 ? "lg:border-b" : "lg:border-b-0",
-                ].join(" ");
-
-                return (
-                  <div
-                    key={product.id}
-                    className={`border-[#C9C5BC] px-3 py-6 sm:px-5 sm:py-7 lg:px-6 lg:py-8 ${borderClasses}`}
-                  >
-                    <ProductCard product={product} />
+                {(currentPage > 1 || apiProducts.length >= PAGE_LIMIT) && (
+                  <div className="mt-8 flex items-center justify-center gap-3 text-xs">
+                    <button
+                      type="button"
+                      disabled={currentPage <= 1}
+                      onClick={() => handleChangePage(currentPage - 1)}
+                      className="inline-flex items-center gap-1 border border-[#D5D2CA] px-4 py-2 uppercase tracking-[0.12em] text-[#141413] hover:border-[#141413] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                      <span>Trang trước</span>
+                    </button>
+                    <span className="font-mono text-xs text-neutral-600 px-2">
+                      Trang {currentPage}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={apiProducts.length < PAGE_LIMIT}
+                      onClick={() => handleChangePage(currentPage + 1)}
+                      className="inline-flex items-center gap-1 border border-[#D5D2CA] px-4 py-2 uppercase tracking-[0.12em] text-[#141413] hover:border-[#141413] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <span>Trang sau</span>
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
                   </div>
-                );
-              })}
-            </div>
-          )}
+                )}
+              </>
+            )}
 
-          <div className="mt-16">
-            <RecentlyViewedSection />
+            <div className="mt-16">
+              <RecentlyViewedSection />
+            </div>
           </div>
         </div>
 
