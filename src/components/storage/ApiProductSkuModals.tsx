@@ -13,9 +13,14 @@ import {
 } from "lucide-react";
 import {
   ApiCategory,
+  ApiProductSkuColor,
+  ApiProductSkuSize,
   createProductApi,
   createProductSkuApi,
   fetchCategories,
+  fetchColors,
+  fetchSizes,
+  resolveColorHex,
 } from "@/lib/api/catalogApi";
 import { uploadMultipleImagesToCloudinary } from "@/lib/api/cloudinaryUpload";
 
@@ -279,6 +284,8 @@ export function ApiCreateSkuModal({
   onCreated: (productId: string) => void;
 }) {
   const [productId, setProductId] = useState(defaultProductId);
+  const [colors, setColors] = useState<ApiProductSkuColor[]>([]);
+  const [sizes, setSizes] = useState<ApiProductSkuSize[]>([]);
   const [colorId, setColorId] = useState("1");
   const [sizeId, setSizeId] = useState("1");
   const [availableQty, setAvailableQty] = useState("10");
@@ -290,6 +297,27 @@ export function ApiCreateSkuModal({
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.allSettled([
+      fetchColors(controller.signal),
+      fetchSizes(controller.signal),
+    ]).then(([colorsRes, sizesRes]) => {
+      if (controller.signal.aborted) return;
+      if (colorsRes.status === "fulfilled" && colorsRes.value.length > 0) {
+        setColors(colorsRes.value);
+        setColorId(colorsRes.value[0].id);
+      }
+      if (sizesRes.status === "fulfilled" && sizesRes.value.length > 0) {
+        setSizes(sizesRes.value);
+        setSizeId(sizesRes.value[0].id);
+      }
+    });
+    return () => controller.abort();
+  }, []);
+
+  const selectedColorObj = colors.find((c) => c.id === colorId);
 
   const handleSelectFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = e.target.files;
@@ -423,30 +451,69 @@ export function ApiCreateSkuModal({
 
           <div>
             <label className="block text-[11px] font-semibold uppercase text-[#5F6368] mb-1">
-              Color ID *
+              Màu sắc *
             </label>
-            <input
-              type="text"
-              required
-              value={colorId}
-              onChange={(e) => setColorId(e.target.value)}
-              placeholder="VD: 2"
-              className="w-full rounded-xl border border-[#DADCE0] px-3 py-2 font-mono text-xs text-[#202124] focus:border-[#1A73E8] focus:outline-none"
-            />
+            {colors.length > 0 ? (
+              <div className="flex items-center gap-1.5">
+                <span
+                  className="h-5 w-5 shrink-0 rounded-full border border-[#DADCE0]"
+                  style={{
+                    backgroundColor: resolveColorHex(
+                      selectedColorObj?.code,
+                      selectedColorObj?.hexCode
+                    ),
+                  }}
+                />
+                <select
+                  value={colorId}
+                  onChange={(e) => setColorId(e.target.value)}
+                  className="w-full rounded-xl border border-[#DADCE0] bg-white px-2.5 py-2 text-xs text-[#202124] focus:border-[#1A73E8] focus:outline-none"
+                >
+                  {colors.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <input
+                type="text"
+                required
+                value={colorId}
+                onChange={(e) => setColorId(e.target.value)}
+                placeholder="VD: 2"
+                className="w-full rounded-xl border border-[#DADCE0] px-3 py-2 font-mono text-xs text-[#202124] focus:border-[#1A73E8] focus:outline-none"
+              />
+            )}
           </div>
 
           <div>
             <label className="block text-[11px] font-semibold uppercase text-[#5F6368] mb-1">
-              Size ID *
+              Size *
             </label>
-            <input
-              type="text"
-              required
-              value={sizeId}
-              onChange={(e) => setSizeId(e.target.value)}
-              placeholder="VD: 3"
-              className="w-full rounded-xl border border-[#DADCE0] px-3 py-2 font-mono text-xs text-[#202124] focus:border-[#1A73E8] focus:outline-none"
-            />
+            {sizes.length > 0 ? (
+              <select
+                value={sizeId}
+                onChange={(e) => setSizeId(e.target.value)}
+                className="w-full rounded-xl border border-[#DADCE0] bg-white px-2.5 py-2 text-xs text-[#202124] focus:border-[#1A73E8] focus:outline-none"
+              >
+                {sizes.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.code}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                required
+                value={sizeId}
+                onChange={(e) => setSizeId(e.target.value)}
+                placeholder="VD: 3"
+                className="w-full rounded-xl border border-[#DADCE0] px-3 py-2 font-mono text-xs text-[#202124] focus:border-[#1A73E8] focus:outline-none"
+              />
+            )}
           </div>
 
           <div>

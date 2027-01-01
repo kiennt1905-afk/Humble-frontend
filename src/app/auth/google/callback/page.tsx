@@ -10,6 +10,7 @@ import {
   getProfileStatusApi,
   googleCallbackApi,
   startGoogleLogin,
+  translateAuthErrorMessage,
 } from "@/lib/api/authApi";
 
 function GoogleCallbackContent() {
@@ -20,12 +21,18 @@ function GoogleCallbackContent() {
   const state = searchParams.get("state") ?? "";
   const code = searchParams.get("code") ?? undefined;
   const errorParam = searchParams.get("error") ?? undefined;
+  const messageParam = searchParams.get("message") ?? undefined;
 
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(() => {
+    if (messageParam) return translateAuthErrorMessage(messageParam);
+    if (errorParam && !state) return translateAuthErrorMessage(errorParam);
+    return null;
+  });
   const calledRef = useRef(false);
 
   useEffect(() => {
     if (!hydrated || calledRef.current) return;
+    if (errorMsg) return;
     calledRef.current = true;
 
     const controller = new AbortController();
@@ -116,7 +123,16 @@ function GoogleCallbackContent() {
       });
 
     return () => controller.abort();
-  }, [code, errorParam, hydrated, loginFromApi, router, staffLoginFromApi, state]);
+  }, [
+    code,
+    errorMsg,
+    errorParam,
+    hydrated,
+    loginFromApi,
+    router,
+    staffLoginFromApi,
+    state,
+  ]);
 
   if (errorMsg) {
     return (

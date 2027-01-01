@@ -297,7 +297,7 @@ export function ProfileCard({
 
           <div>
             <label className="block text-[11px] font-medium tracking-[0.12em] uppercase mb-1 text-neutral-700">
-              HỌ VÀ TÊN *
+              HỌ VÀ TÊN
             </label>
             <input
               type="text"
@@ -311,7 +311,7 @@ export function ProfileCard({
           <div className="space-y-2 border-b border-[#E6E4DF] pb-3.5">
             <div className="flex items-center justify-between">
               <label className="block text-[11px] font-medium tracking-[0.12em] uppercase text-neutral-700">
-                EMAIL &amp; XÁC THỰC OTP *
+                EMAIL &amp; XÁC THỰC OTP
               </label>
               {otpVerified && (
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase text-emerald-700">
@@ -374,7 +374,7 @@ export function ProfileCard({
 
           <div>
             <label className="block text-[11px] font-medium tracking-[0.12em] uppercase mb-1 text-neutral-700">
-              SỐ ĐIỆN THOẠI *
+              SỐ ĐIỆN THOẠI
             </label>
             <input
               type="tel"

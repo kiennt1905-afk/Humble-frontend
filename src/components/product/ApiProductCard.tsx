@@ -6,6 +6,7 @@ import { Heart } from "lucide-react";
 import { GroupedApiProduct, resolveColorHex } from "@/lib/api/catalogApi";
 import { formatVND } from "@/lib/format";
 import { useStore } from "@/context/StoreContext";
+import { GarmentVisual } from "./GarmentVisual";
 
 interface ApiProductCardProps {
   item: GroupedApiProduct;
@@ -16,10 +17,21 @@ export function ApiProductCard({ item }: ApiProductCardProps) {
   const [selectedColorId, setSelectedColorId] = useState(
     item.variants[0]?.colorId ?? ""
   );
+  const [brokenUrls, setBrokenUrls] = useState<Record<string, true>>({});
 
   const activeVariant =
     item.variants.find((v) => v.colorId === selectedColorId) ??
     item.variants[0];
+
+  const primaryUrl =
+    activeVariant?.imageUrl && !brokenUrls[activeVariant.imageUrl]
+      ? activeVariant.imageUrl
+      : item.variants.find((v) => v.imageUrl && !brokenUrls[v.imageUrl])
+          ?.imageUrl ?? "";
+
+  const markBroken = (url: string) => {
+    setBrokenUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
+  };
 
   const storeProductId = `api-${item.productId}`;
   const wishlisted = isInWishlist(storeProductId);
@@ -33,13 +45,21 @@ export function ApiProductCard({ item }: ApiProductCardProps) {
     <div className="group flex flex-col">
       <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#F7F6F3]">
         <Link href={detailHref} className="block h-full w-full">
-          {activeVariant?.imageUrl && (
+          {primaryUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
-              src={activeVariant.imageUrl}
+              src={primaryUrl}
               alt={item.name}
               loading="lazy"
+              onError={() => markBroken(primaryUrl)}
               className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <GarmentVisual
+              silhouette="tee"
+              colorHex={resolveColorHex(activeVariant?.colorCode)}
+              colorName={activeVariant?.colorCode}
+              className="h-full w-full transition-transform duration-700 group-hover:scale-[1.03]"
             />
           )}
         </Link>
@@ -72,7 +92,7 @@ export function ApiProductCard({ item }: ApiProductCardProps) {
         </Link>
 
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs sm:text-[13px] text-neutral-700 font-normal">
+          <span className="font-sans text-[13px] sm:text-sm font-semibold text-[#141413] tabular-nums">
             {formatVND(priceNum)}
           </span>
 

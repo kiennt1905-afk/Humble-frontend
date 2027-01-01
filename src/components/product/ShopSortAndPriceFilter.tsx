@@ -174,7 +174,7 @@ export function ShopSortAndPriceFilter({
               <p className="font-display text-[11px] font-semibold tracking-[0.16em] text-neutral-500 uppercase">
                 KHOẢNG GIÁ
               </p>
-              <span className="font-mono text-[11px] font-medium text-[#141413]">
+              <span className="font-sans text-xs font-semibold text-[#141413] tabular-nums">
                 {formatVND(draftMinPrice)} – {formatVND(draftMaxPrice)}
               </span>
             </div>
@@ -233,7 +233,7 @@ export function ShopSortAndPriceFilter({
                   onChange={(e) =>
                     handleDraftMin(Math.max(0, Number(e.target.value) || 0))
                   }
-                  className="w-full border border-[#D5D2CA] px-2.5 py-1.5 font-mono text-xs text-[#141413] focus:border-[#141413] focus:outline-none"
+                  className="w-full border border-[#D5D2CA] px-2.5 py-1.5 font-sans text-xs font-semibold text-[#141413] tabular-nums focus:border-[#141413] focus:outline-none"
                 />
               </div>
               <div>
@@ -251,7 +251,7 @@ export function ShopSortAndPriceFilter({
                       Math.min(maxLimit, Number(e.target.value) || maxLimit)
                     )
                   }
-                  className="w-full border border-[#D5D2CA] px-2.5 py-1.5 font-mono text-xs text-[#141413] focus:border-[#141413] focus:outline-none"
+                  className="w-full border border-[#D5D2CA] px-2.5 py-1.5 font-sans text-xs font-semibold text-[#141413] tabular-nums focus:border-[#141413] focus:outline-none"
                 />
               </div>
             </div>

@@ -194,6 +194,38 @@ export async function googleCallbackApi(
   }
 }
 
+export function translateAuthErrorMessage(raw: string): string {
+  const lower = raw.trim().toLowerCase();
+  if (lower.includes("email already registered with another account")) {
+    return "Email này đã được đăng ký bằng mật khẩu trước đó. Vui lòng đăng nhập bằng Email & Mật khẩu hoặc chọn tài khoản Google khác.";
+  }
+  if (lower.includes("email already registered")) {
+    return "Email này đã được đăng ký trên hệ thống.";
+  }
+  if (lower.includes("invalid google oauth state")) {
+    return "Phiên đăng nhập Google đã hết hạn hoặc không hợp lệ. Vui lòng bấm Đăng nhập bằng Google lại từ đầu.";
+  }
+  if (lower.includes("google login was denied")) {
+    return "Bạn đã hủy đăng nhập bằng Google.";
+  }
+  if (lower.includes("invalid email or password") || lower.includes("invalid credentials")) {
+    return "Email hoặc mật khẩu chưa chính xác.";
+  }
+  if (lower.includes("email otp is not verified")) {
+    return "Mã OTP chưa được xác thực hoặc đã hết hạn. Vui lòng gửi lại mã OTP.";
+  }
+  if (lower.includes("please wait before requesting another")) {
+    return "Vui lòng đợi khoảng 60 giây trước khi gửi lại yêu cầu.";
+  }
+  if (lower.includes("google accounts cannot reset password")) {
+    return "Tài khoản đăng nhập bằng Google không sử dụng mật khẩu riêng. Vui lòng đăng nhập bằng Google.";
+  }
+  if (lower.includes("account is inactive")) {
+    return "Tài khoản hiện đang tạm khóa.";
+  }
+  return raw;
+}
+
 async function parseErrorMessage(
   res: Response,
   fallback: string
@@ -204,13 +236,13 @@ async function parseErrorMessage(
       error?: string;
     };
     if (Array.isArray(data.message) && data.message.length > 0) {
-      return data.message.join(", ");
+      return translateAuthErrorMessage(data.message.join(", "));
     }
     if (typeof data.message === "string" && data.message.trim()) {
-      return data.message;
+      return translateAuthErrorMessage(data.message);
     }
     if (typeof data.error === "string" && data.error.trim()) {
-      return data.error;
+      return translateAuthErrorMessage(data.error);
     }
   } catch {
     // Response body is not JSON

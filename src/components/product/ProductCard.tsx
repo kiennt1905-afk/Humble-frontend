@@ -13,6 +13,7 @@ export function ProductCard({ product }: { product: Product }) {
   const [selectedColorCode, setSelectedColorCode] = useState(
     product.colors[0]?.code ?? ""
   );
+  const [brokenUrls, setBrokenUrls] = useState<Record<string, true>>({});
 
   const wishlisted = isInWishlist(product.id);
 
@@ -26,8 +27,22 @@ export function ProductCard({ product }: { product: Product }) {
   );
   const isCompletelySoldOut = totalAvailable === 0;
 
-  const primaryImage = activeColor?.images?.[0];
-  const hoverImage = activeColor?.images?.[1];
+  const markBroken = (url: string) => {
+    setBrokenUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
+  };
+
+  const activeValidImages = (activeColor?.images ?? []).filter(
+    (u) => Boolean(u) && !brokenUrls[u]
+  );
+  const fallbackValidImage = product.colors
+    .flatMap((c) => c.images ?? [])
+    .find((u) => Boolean(u) && !brokenUrls[u]);
+
+  const primaryImage = activeValidImages[0] ?? fallbackValidImage;
+  const hoverImage =
+    activeValidImages[1] && activeValidImages[1] !== primaryImage
+      ? activeValidImages[1]
+      : undefined;
 
   return (
     <div className="group flex flex-col">
@@ -43,6 +58,7 @@ export function ProductCard({ product }: { product: Product }) {
                 src={primaryImage}
                 alt={product.name}
                 loading="lazy"
+                onError={() => markBroken(primaryImage)}
                 className={`h-full w-full object-cover object-center transition-all duration-700 ${
                   hoverImage
                     ? "group-hover:opacity-0"
@@ -55,6 +71,7 @@ export function ProductCard({ product }: { product: Product }) {
                   src={hoverImage}
                   alt={`${product.name} alternate view`}
                   loading="lazy"
+                  onError={() => markBroken(hoverImage)}
                   className="absolute inset-0 h-full w-full object-cover object-center opacity-0 transition-all duration-700 group-hover:opacity-100 group-hover:scale-[1.03]"
                 />
               )}
@@ -114,10 +131,10 @@ export function ProductCard({ product }: { product: Product }) {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span
-              className={`text-xs sm:text-[13px] ${
+              className={`font-sans text-[13px] sm:text-sm tabular-nums ${
                 isCompletelySoldOut
-                  ? "text-neutral-400 line-through"
-                  : "text-neutral-700 font-normal"
+                  ? "text-neutral-400 line-through font-normal"
+                  : "text-[#141413] font-semibold"
               }`}
             >
               {formatVND(product.price)}

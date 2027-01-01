@@ -7,6 +7,7 @@ import {
   ApiCategory,
   classifyCategoryGroup,
   fetchCategories,
+  getCachedCategories,
 } from "@/lib/api/catalogApi";
 
 interface ShopMegaMenuProps {
@@ -19,9 +20,12 @@ interface ShopMegaMenuProps {
  * Chia các mục từ API GET /api/v1/categories thành TOP, BOTTOM và ACCESSORIES.
  */
 export function ShopMegaMenu({ onOpen, onClose }: ShopMegaMenuProps) {
-  const [categories, setCategories] = useState<ApiCategory[]>([]);
+  const [categories, setCategories] = useState<ApiCategory[]>(() =>
+    getCachedCategories()
+  );
 
   useEffect(() => {
+    if (categories.length > 0) return;
     const controller = new AbortController();
     let mounted = true;
     fetchCategories(controller.signal)
@@ -35,7 +39,7 @@ export function ShopMegaMenu({ onOpen, onClose }: ShopMegaMenuProps) {
       mounted = false;
       controller.abort();
     };
-  }, []);
+  }, [categories.length]);
 
   const grouped = useMemo(() => {
     const top: ApiCategory[] = [];

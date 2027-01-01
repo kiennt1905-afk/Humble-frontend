@@ -34,7 +34,7 @@ function getInitials(name: string): string {
 const PAGE_TITLES: Record<StaffTab, string> = {
   pos: "Bán tại quầy",
   create_online: "Lên đơn online",
-  online: "Theo dõi đơn hàng",
+  online: "Order Tracking",
   ledger: "Sổ kho",
 };
 

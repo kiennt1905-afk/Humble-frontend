@@ -130,7 +130,11 @@ export function ChangePasswordCard({
 
   return (
     <div className="border border-[#E6E4DF] bg-[#FAF9F7] p-6 sm:p-7 space-y-4">
-      <div className="flex items-center justify-between border-b border-[#E6E4DF] pb-3.5">
+      <div
+        className={`flex items-center justify-between ${
+          expanded ? "border-b border-[#E6E4DF] pb-3.5" : ""
+        }`}
+      >
         <div className="flex items-center gap-2.5">
           <KeyRound className="h-4 w-4 text-[#141413] stroke-[1.6]" />
           <h2 className="font-display text-base font-medium tracking-[0.08em] uppercase text-[#141413]">
@@ -151,11 +155,7 @@ export function ChangePasswordCard({
         </button>
       </div>
 
-      {!expanded ? (
-        <p className="text-xs text-neutral-500 leading-relaxed">
-          Bảo vệ tài khoản bằng mật khẩu mạnh. Cần xác thực mã OTP qua email trước khi đổi mật khẩu.
-        </p>
-      ) : (
+      {expanded && (
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           {errorMsg && (
             <div className="border border-red-200 bg-red-50 px-3.5 py-2.5 text-red-700">
@@ -173,7 +173,7 @@ export function ChangePasswordCard({
           <div className="space-y-2 border-b border-[#E6E4DF] pb-4">
             <div className="flex items-center justify-between">
               <label className="block text-[11px] font-medium tracking-[0.12em] uppercase text-neutral-700">
-                XÁC THỰC OTP EMAIL *
+                XÁC THỰC OTP EMAIL
               </label>
               {otpVerified && (
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase text-emerald-700">
@@ -238,7 +238,7 @@ export function ChangePasswordCard({
 
           <div>
             <label className="block text-[11px] font-medium tracking-[0.12em] uppercase mb-1 text-neutral-700">
-              MẬT KHẨU HIỆN TẠI *
+              MẬT KHẨU HIỆN TẠI
             </label>
             <input
               type="password"
@@ -252,7 +252,7 @@ export function ChangePasswordCard({
 
           <div>
             <label className="block text-[11px] font-medium tracking-[0.12em] uppercase mb-1 text-neutral-700">
-              MẬT KHẨU MỚI *
+              MẬT KHẨU MỚI
             </label>
             <input
               type="password"
@@ -267,7 +267,7 @@ export function ChangePasswordCard({
 
           <div>
             <label className="block text-[11px] font-medium tracking-[0.12em] uppercase mb-1 text-neutral-700">
-              XÁC NHẬN MẬT KHẨU MỚI *
+              XÁC NHẬN MẬT KHẨU MỚI
             </label>
             <input
               type="password"

@@ -2,16 +2,23 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ApiCategory, fetchCategories } from "@/lib/api/catalogApi";
+import {
+  ApiCategory,
+  fetchCategories,
+  getCachedCategories,
+} from "@/lib/api/catalogApi";
 
 interface MobileNavMenuProps {
   onClose: () => void;
 }
 
 export function MobileNavMenu({ onClose }: MobileNavMenuProps) {
-  const [categories, setCategories] = useState<ApiCategory[]>([]);
+  const [categories, setCategories] = useState<ApiCategory[]>(() =>
+    getCachedCategories()
+  );
 
   useEffect(() => {
+    if (categories.length > 0) return;
     const controller = new AbortController();
     let mounted = true;
     fetchCategories(controller.signal)
@@ -25,7 +32,7 @@ export function MobileNavMenu({ onClose }: MobileNavMenuProps) {
       mounted = false;
       controller.abort();
     };
-  }, []);
+  }, [categories.length]);
 
   return (
     <div className="border-t border-[#F0EEE9] bg-white px-5 py-6 lg:hidden">
