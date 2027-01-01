@@ -11,7 +11,6 @@ import React, {
 import { INITIAL_PRODUCTS } from "@/data/products";
 import { DEMO_ACCOUNTS, RegisteredAccount } from "@/data/demoAccounts";
 import { DEMO_STAFF_ACCOUNTS } from "@/data/demoStaff";
-import { brandConfig } from "@/config/brand";
 import { logoutApi, refreshTokenApi } from "@/lib/api/authApi";
 import {
   AuditLogEntry,
@@ -768,22 +767,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       mergeGuestWishlistIntoUser(safeUser.id);
       setCurrentUser(safeUser);
 
-      if (mergeInfo.mergedUnits > 0 && mergeInfo.previousAccountUnits > 0) {
+      if (mergeInfo.mergedUnits > 0) {
         showToast(
-          `Xin chào ${safeUser.fullName}! Đã gộp ${mergeInfo.mergedUnits} sản phẩm từ giỏ tạm vào giỏ tài khoản sẵn có (Tổng: ${mergeInfo.totalUnits} sản phẩm)${
-            mergeInfo.cappedByStock
-              ? " — một số SKU trùng đã tự căn chỉnh theo tồn kho tối đa."
-              : "."
-          }`,
+          `Đã đồng bộ ${mergeInfo.mergedUnits} sản phẩm vào giỏ hàng của bạn.`,
           { label: "Xem giỏ hàng", href: "/cart" }
         );
-      } else if (mergeInfo.mergedUnits > 0) {
-        showToast(
-          `Xin chào ${safeUser.fullName}! Đã tự động chuyển ${mergeInfo.mergedUnits} sản phẩm từ giỏ hàng tạm vào tài khoản của bạn.`,
-          { label: "Xem giỏ hàng", href: "/cart" }
-        );
-      } else {
-        showToast(`Đăng nhập thành công. Xin chào ${safeUser.fullName}!`);
       }
 
       return { ok: true };
@@ -846,18 +834,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setCurrentStaff(null);
       setCurrentUser(safeUser);
 
-      if (mergeInfo.mergedUnits > 0 && mergeInfo.previousAccountUnits > 0) {
+      if (mergeInfo.mergedUnits > 0) {
         showToast(
-          `Xin chào ${safeUser.fullName}! Đã gộp ${mergeInfo.mergedUnits} sản phẩm từ giỏ tạm vào giỏ tài khoản sẵn có (Tổng: ${mergeInfo.totalUnits} sản phẩm).`,
+          `Đã đồng bộ ${mergeInfo.mergedUnits} sản phẩm vào giỏ hàng của bạn.`,
           { label: "Xem giỏ hàng", href: "/cart" }
         );
-      } else if (mergeInfo.mergedUnits > 0) {
-        showToast(
-          `Xin chào ${safeUser.fullName}! Đã tự động chuyển ${mergeInfo.mergedUnits} sản phẩm từ giỏ hàng tạm vào tài khoản của bạn.`,
-          { label: "Xem giỏ hàng", href: "/cart" }
-        );
-      } else {
-        showToast(`Đăng nhập thành công. Xin chào ${safeUser.fullName}!`);
       }
 
       return { ok: true };
@@ -921,11 +902,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       if (mergeInfo.mergedUnits > 0) {
         showToast(
-          `Tạo tài khoản thành công! Đã gộp ${mergeInfo.mergedUnits} sản phẩm từ giỏ hàng tạm vào tài khoản của bạn.`,
+          `Tạo tài khoản thành công! Đã lưu ${mergeInfo.mergedUnits} sản phẩm vào giỏ hàng.`,
           { label: "Xem giỏ hàng", href: "/cart" }
         );
       } else {
-        showToast(`Chào mừng ${safeUser.fullName} đến với ${brandConfig.name}!`);
+        showToast("Tạo tài khoản thành công.");
       }
 
       return { ok: true };
@@ -954,8 +935,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(() => {
     void logoutApi().catch(() => undefined);
     setCurrentUser(null);
-    showToast("Đã đăng xuất tài khoản.");
-  }, [showToast]);
+  }, []);
 
   const loginWithSocial = useCallback(
     (provider: "google" | "facebook"): ActionResult => {
@@ -1013,12 +993,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       if (mergeInfo.mergedUnits > 0) {
         showToast(
-          `Đăng nhập bằng ${socialDefaults.providerLabel} thành công! Đã gộp ${mergeInfo.mergedUnits} sản phẩm từ giỏ hàng tạm vào tài khoản.`,
+          `Đã đồng bộ ${mergeInfo.mergedUnits} sản phẩm vào giỏ hàng của bạn.`,
           { label: "Xem giỏ hàng", href: "/cart" }
-        );
-      } else {
-        showToast(
-          `Đăng nhập bằng ${socialDefaults.providerLabel} thành công. Xin chào ${safeUser.fullName}!`
         );
       }
 
@@ -1127,12 +1103,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const { password: _pw, ...safeStaff } = found;
       void _pw;
       setCurrentStaff(safeStaff);
-      showToast(
-        `Đăng nhập thành công: ${safeStaff.fullName} (${safeStaff.code})`
-      );
       return { ok: true, role: safeStaff.role };
     },
-    [showToast, staffAccounts]
+    [staffAccounts]
   );
 
   const staffLoginFromApi = useCallback(
@@ -1179,23 +1152,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       setCurrentUser(null);
       setCurrentStaff(safeStaff);
-      const roleLabel =
-        safeStaff.role === "ADMIN"
-          ? "Admin"
-          : safeStaff.role === "SM"
-            ? "Storage Manager"
-            : "Staff";
-      showToast(`Đăng nhập ${roleLabel}: ${safeStaff.fullName}.`);
       return { ok: true, role: safeStaff.role };
     },
-    [showToast, staffAccounts]
+    [staffAccounts]
   );
 
   const staffLogout = useCallback(() => {
     void logoutApi().catch(() => undefined);
     setCurrentStaff(null);
-    showToast("Đã đăng xuất tài khoản nội bộ.");
-  }, [showToast]);
+  }, []);
 
   // ==================== CUSTOMER ĐẶT HÀNG & VIETQR ====================
   const expireQrOrder = useCallback(

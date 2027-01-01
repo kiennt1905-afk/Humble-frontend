@@ -185,7 +185,7 @@ export default function CartPage() {
                               Màu: <span className="text-neutral-800">{color.name}</span> • Size:{" "}
                               <span className="font-medium text-neutral-900">{sku.size}</span>
                             </p>
-                            <p className="text-xs text-neutral-600">
+                            <p className="font-sans text-xs font-semibold text-[#141413] tabular-nums">
                               {formatVND(product.price)}
                             </p>
                             <p className="text-[11px] text-neutral-400">
@@ -251,7 +251,7 @@ export default function CartPage() {
                         <span className="text-xs text-neutral-400 sm:hidden">
                           Thành tiền:
                         </span>
-                        <span className="font-display text-base font-medium tracking-[0.03em] text-[#141413]">
+                        <span className="font-sans text-sm sm:text-base font-bold text-[#141413] tabular-nums">
                           {formatVND(product.price * item.quantity)}
                         </span>
                       </div>
@@ -285,7 +285,7 @@ export default function CartPage() {
                     <span className="font-display text-sm font-medium tracking-[0.1em] uppercase">
                       TỔNG CỘNG
                     </span>
-                    <span className="font-display text-xl font-semibold tracking-[0.03em] text-[#141413]">
+                    <span className="font-sans text-xl font-bold text-[#141413] tabular-nums">
                       {formatVND(total)}
                     </span>
                   </div>

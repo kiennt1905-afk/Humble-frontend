@@ -1,8 +1,7 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
-import { ArrowRight, Mail, MapPin, Phone } from "lucide-react";
+import { Mail, MapPin, Phone } from "lucide-react";
 import { brandConfig } from "@/config/brand";
 
 const BRAND_PILLARS = [
@@ -30,9 +29,6 @@ export default function AboutPage() {
       <section className="border-b border-[#E6E4DF] bg-[#FAF9F7]">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-6 space-y-5">
-            <p className="text-[11px] tracking-[0.26em] text-neutral-500 uppercase">
-              ABOUT {brandConfig.name}
-            </p>
             <h1 className="font-display text-3xl sm:text-5xl font-medium tracking-[0.04em] uppercase leading-[1.12]">
               MINIMAL FORM,
               <br />
@@ -44,22 +40,6 @@ export default function AboutPage() {
               tank top, quần âu ống suông hay short resort được nâng tầm bằng chất liệu dày dặn và
               tỷ lệ cắt may chỉn chu.
             </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Link
-                href="/products"
-                className="font-display inline-flex items-center gap-2 bg-[#141413] px-6 py-3 text-xs font-medium tracking-[0.16em] text-white uppercase hover:bg-neutral-800 transition-colors"
-              >
-                <span>KHÁM PHÁ BỘ SƯU TẬP</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/faq"
-                className="font-display inline-flex items-center gap-2 border border-[#141413] px-6 py-3 text-xs font-medium tracking-[0.16em] text-[#141413] uppercase hover:bg-[#141413] hover:text-white transition-colors"
-              >
-                <span>CÂU HỎI THƯỜNG GẶP (FAQ)</span>
-              </Link>
-            </div>
           </div>
 
           <div className="lg:col-span-6 grid grid-cols-2 gap-3 sm:gap-4">
@@ -86,11 +66,8 @@ export default function AboutPage() {
       {/* 3 Trụ cột thiết kế */}
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="mb-10">
-          <p className="text-[10px] tracking-[0.24em] text-neutral-400 uppercase">
-            DESIGN PHILOSOPHY
-          </p>
-          <h2 className="font-display mt-1.5 text-2xl sm:text-3xl font-medium tracking-[0.05em] uppercase">
-            TRIẾT LÝ THIẾT KẾ & CHẤT LIỆU
+          <h2 className="font-display text-2xl sm:text-3xl font-medium tracking-[0.05em] uppercase">
+            TRIẾT LÝ THIẾT KẾ &amp; CHẤT LIỆU
           </h2>
         </div>
 
@@ -127,14 +104,9 @@ export default function AboutPage() {
           </div>
 
           <div className="md:col-span-7 space-y-6">
-            <div>
-              <p className="text-[10px] tracking-[0.24em] text-neutral-400 uppercase">
-                STUDIO & CLIENT CONTACT
-              </p>
-              <h2 className="font-display mt-1.5 text-2xl sm:text-3xl font-medium tracking-[0.05em] uppercase">
-                GHÉ THĂM STUDIO & LIÊN HỆ
-              </h2>
-            </div>
+            <h2 className="font-display text-2xl sm:text-3xl font-medium tracking-[0.05em] uppercase">
+              GHÉ THĂM STUDIO &amp; LIÊN HỆ
+            </h2>
 
             <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
               Khách hàng có thể trải nghiệm trực tiếp chất liệu, thử size và mua sắm tại Studio

@@ -9,7 +9,6 @@ import {
   Minus,
   Plus,
   QrCode,
-  Receipt,
   ScanBarcode,
   Search,
   ShoppingBag,
@@ -21,7 +20,7 @@ import {
 import { brandConfig } from "@/config/brand";
 import { useStore, PosCartDraftItem } from "@/context/StoreContext";
 import { parseScannedSkuCode } from "@/context/store/staffPosHelpers";
-import { formatDateTime, formatVND } from "@/lib/format";
+import { formatVND } from "@/lib/format";
 import { CategoryId, Order, SizeCode } from "@/types/store";
 import { GarmentVisual } from "@/components/product/GarmentVisual";
 import { PosReceiptModal } from "./PosReceiptModal";
@@ -134,14 +133,6 @@ export function PosWorkspace() {
   const receiptOrder: Order | null = useMemo(
     () => orders.find((o) => o.id === receiptOrderId) ?? null,
     [orders, receiptOrderId]
-  );
-
-  const recentPosOrders = useMemo(
-    () =>
-      orders
-        .filter((o) => o.channel === "POS" && o.status === "HOAN_TAT")
-        .slice(0, 6),
-    [orders]
   );
 
   // Khi khách quét mã chuyển khoản thành công -> tự động hoàn tất & chuyển sang hóa đơn
@@ -937,50 +928,6 @@ export function PosWorkspace() {
               )}
             </div>
           </div>
-
-          {recentPosOrders.length > 0 && (
-            <div className="rounded-2xl border border-[#E8EAED] bg-white p-5 shadow-[0_1px_2px_rgba(60,64,67,0.05)] space-y-3">
-              <h3 className="text-xs font-semibold text-[#202124]">
-                Hóa đơn vừa bán trong ca ({recentPosOrders.length})
-              </h3>
-              <div className="divide-y divide-[#ECEEF1] text-xs">
-                {recentPosOrders.map((ord) => (
-                  <div
-                    key={ord.id}
-                    className="flex items-center justify-between py-2.5 first:pt-0 last:pb-0"
-                  >
-                    <div>
-                      <p className="font-mono font-semibold text-[#202124]">
-                        {ord.id}{" "}
-                        <span className="font-sans font-normal text-[#5F6368]">
-                          • {ord.posCustomer?.fullName ?? "Khách vãng lai"}
-                        </span>
-                      </p>
-                      <p className="text-[11px] text-[#80868B]">
-                        {formatDateTime(ord.createdAt)} •{" "}
-                        {ord.paymentMethod === "CASH"
-                          ? "Tiền mặt"
-                          : "Chuyển khoản QR"}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-semibold text-[#202124]">
-                        {formatVND(ord.totalAmount)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setReceiptOrderId(ord.id)}
-                        className="inline-flex items-center gap-1 rounded-full border border-[#DADCE0] px-3 py-1 text-[11px] font-medium text-[#3C4043] hover:bg-[#F1F3F4] cursor-pointer"
-                      >
-                        <Receipt className="h-3 w-3" />
-                        <span>Hóa đơn</span>
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </div>
 

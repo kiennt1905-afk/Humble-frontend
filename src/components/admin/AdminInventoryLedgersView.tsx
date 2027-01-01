@@ -330,7 +330,7 @@ export function AdminInventoryLedgersView() {
             <div className="flex items-center justify-between border-t border-[#ECEEF1] px-4 py-3 text-xs text-[#5F6368]">
               <span>
                 Trang <strong className="text-[#202124]">{page}</strong> /{" "}
-                {totalPages} ({total} bản ghi)
+                {totalPages}
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -340,10 +340,11 @@ export function AdminInventoryLedgersView() {
                     setLoading(true);
                     setPage((p) => Math.max(1, p - 1));
                   }}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#DADCE0] bg-white px-3 py-1 text-xs font-medium text-[#3C4043] hover:bg-[#F1F3F4] disabled:opacity-40 cursor-pointer"
+                  aria-label="Trang trước"
+                  title="Trang trước"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#DADCE0] bg-white text-[#3C4043] hover:bg-[#F1F3F4] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                  <span>Trước</span>
+                  <ChevronLeft className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
@@ -352,10 +353,11 @@ export function AdminInventoryLedgersView() {
                     setLoading(true);
                     setPage((p) => p + 1);
                   }}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#DADCE0] bg-white px-3 py-1 text-xs font-medium text-[#3C4043] hover:bg-[#F1F3F4] disabled:opacity-40 cursor-pointer"
+                  aria-label="Trang sau"
+                  title="Trang sau"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#DADCE0] bg-white text-[#3C4043] hover:bg-[#F1F3F4] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
-                  <span>Sau</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
             </div>

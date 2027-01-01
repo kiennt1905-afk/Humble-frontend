@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   Loader2,
   Lock,
-  RefreshCw,
   Truck,
   XCircle,
 } from "lucide-react";
@@ -147,8 +146,8 @@ function OrderDetailContent() {
     return (
       <div className="py-24 text-center space-y-2">
         <Loader2 className="mx-auto h-6 w-6 animate-spin text-neutral-400" />
-        <p className="font-mono text-xs text-neutral-400 uppercase">
-          ĐANG TẢI CHI TIẾT ĐƠN HÀNG...
+        <p className="text-xs tracking-[0.14em] text-neutral-400 uppercase">
+          Đang tải chi tiết đơn hàng...
         </p>
       </div>
     );
@@ -157,11 +156,11 @@ function OrderDetailContent() {
   if (!order) {
     return (
       <div className="mx-auto max-w-xl px-4 py-20 text-center space-y-4">
-        <p className="font-mono text-xs text-neutral-400 uppercase">
+        <p className="text-xs tracking-[0.14em] text-neutral-400 uppercase">
           KHÔNG TÌM THẤY ĐƠN HÀNG
         </p>
-        <h1 className="text-xl font-bold uppercase text-[#141413]">
-          {errorMsg || "Đơn hàng không tồn tại hoặc không thuộc tài khoản của bạn"}
+        <h1 className="text-lg font-semibold text-[#141413]">
+          {errorMsg || "Đơn hàng không tồn tại hoặc không thuộc tài khoản của bạn."}
         </h1>
         <div className="flex items-center justify-center gap-3 pt-2">
           <button
@@ -172,10 +171,10 @@ function OrderDetailContent() {
             THỬ LẠI
           </button>
           <Link
-            href="/account"
-            className="bg-neutral-950 px-6 py-3 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:bg-neutral-800"
+            href="/account/orders"
+            className="bg-[#141413] px-6 py-3 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:bg-neutral-800"
           >
-            QUAY LẠI ĐƠN HÀNG CỦA TÔI
+            QUAY LẠI LỊCH SỬ MUA HÀNG
           </Link>
         </div>
       </div>
@@ -204,37 +203,21 @@ function OrderDetailContent() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
       {/* Thanh điều hướng quay lại */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-5">
         <Link
-          href="/account"
-          className="inline-flex items-center gap-1.5 text-xs font-medium tracking-[0.12em] uppercase text-neutral-600 hover:text-black"
+          href="/account/orders"
+          className="inline-flex items-center gap-1.5 text-xs font-medium tracking-[0.12em] uppercase text-neutral-600 hover:text-[#141413] transition-colors"
         >
           <ChevronLeft className="h-4 w-4" />
-          Danh sách đơn hàng của tôi
+          <span>Lịch sử mua hàng</span>
         </Link>
-        <div className="flex items-center gap-3">
-          <span className="font-mono text-xs text-neutral-400">
-            Đặt lúc {formatDateTime(order.createdAt)}
-          </span>
-          <button
-            type="button"
-            onClick={handleReload}
-            className="inline-flex items-center gap-1 border border-[#E6E4DF] bg-white px-2.5 py-1 text-[11px] text-neutral-600 hover:border-[#141413] cursor-pointer"
-          >
-            <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
-            <span>Làm mới</span>
-          </button>
-        </div>
       </div>
 
       {/* Header trạng thái đơn hàng */}
-      <div className="border border-neutral-300 bg-white p-6 sm:p-8 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-200 pb-5">
+      <div className="border border-[#E6E4DF] bg-white p-6 sm:p-7 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <p className="font-mono text-[11px] tracking-[0.18em] text-neutral-400 uppercase">
-              ĐƠN HÀNG #{order.orderId} • {paymentMethodLabel}
-            </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[0.04em] uppercase text-neutral-950">
+            <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[0.05em] uppercase text-[#141413]">
               CHI TIẾT ĐƠN HÀNG
             </h1>
             {(order.shippingProvider || order.trackingCode) && (
@@ -244,24 +227,48 @@ function OrderDetailContent() {
                 {order.trackingCode && (
                   <span>
                     Mã vận đơn:{" "}
-                    <strong className="font-mono">{order.trackingCode}</strong>
+                    <strong className="font-mono text-[#141413]">
+                      {order.trackingCode}
+                    </strong>
                   </span>
                 )}
               </p>
             )}
           </div>
 
-          <div className="flex flex-col sm:items-end gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
             <span
-              className={`inline-block border px-3.5 py-1.5 text-xs font-bold tracking-[0.14em] uppercase ${statusMeta.badgeClass}`}
+              className={`inline-block border px-3 py-1.5 text-[11px] font-semibold tracking-[0.12em] uppercase ${statusMeta.badgeClass}`}
             >
               {statusMeta.label}
             </span>
             <span
-              className={`inline-block border px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.1em] uppercase ${paymentStatusMeta.badgeClass}`}
+              className={`inline-block border px-2.5 py-1.5 text-[11px] font-medium tracking-[0.08em] uppercase ${paymentStatusMeta.badgeClass}`}
             >
               {paymentStatusMeta.label}
             </span>
+            {canCancel && !confirmingCancel && (
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmingCancel(true);
+                  setCancelError(null);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 border border-red-600 bg-white px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.12em] text-red-700 uppercase hover:bg-red-600 hover:text-white transition-colors cursor-pointer"
+              >
+                <XCircle className="h-3.5 w-3.5" />
+                <span>Hủy đơn hàng</span>
+              </button>
+            )}
+            {isCompleted && (
+              <button
+                type="button"
+                onClick={handleReorder}
+                className="inline-flex items-center justify-center bg-[#141413] px-4 py-1.5 text-[11px] font-semibold tracking-[0.12em] text-white uppercase hover:bg-neutral-800 transition-colors cursor-pointer"
+              >
+                <span>Mua lại</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -271,126 +278,76 @@ function OrderDetailContent() {
           </div>
         )}
 
-        {/* Khối Hủy đơn hàng của Customer */}
-        <div className="border-t border-neutral-200 pt-5">
-          {canCancel ? (
-            !confirmingCancel ? (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-neutral-50 border border-neutral-200 p-4">
-                <div className="text-xs text-neutral-700">
-                  <p className="font-semibold text-neutral-950">
-                    Quyền hủy đơn trực tuyến: ĐANG MỞ
-                  </p>
-                  <p className="mt-0.5 text-neutral-500">
-                    {order.orderStatus === "PAID_PENDING_PROCESSING"
-                      ? "Đơn đã thanh toán nhưng chưa bắt đầu đóng gói. Nếu hủy ngay lúc này, tồn kho tạm giữ sẽ được hoàn lại và đơn chuyển sang Chờ hoàn tiền."
-                      : "Nhân viên chưa xác nhận đóng gói đơn này. Bạn có thể tự hủy đơn trực tuyến ngay bây giờ."}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmingCancel(true);
-                    setCancelError(null);
-                  }}
-                  className="shrink-0 inline-flex items-center justify-center gap-1.5 border border-red-600 bg-white px-4 py-2.5 text-xs font-semibold tracking-[0.12em] text-red-700 uppercase hover:bg-red-600 hover:text-white transition-colors cursor-pointer"
-                >
-                  <XCircle className="h-4 w-4" />
-                  <span>Hủy đơn hàng</span>
-                </button>
+        {canCancel && confirmingCancel && (
+          <form
+            onSubmit={handleConfirmCancel}
+            className="border border-red-200 bg-red-50/40 p-4 space-y-3"
+          >
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-red-800">
+              Xác nhận hủy đơn hàng
+            </p>
+            {cancelError && (
+              <div className="border border-red-200 bg-white px-3 py-2 text-xs text-red-700">
+                {cancelError}
               </div>
-            ) : (
-              <form
-                onSubmit={handleConfirmCancel}
-                className="border border-red-300 bg-red-50/40 p-4 space-y-3"
+            )}
+            <input
+              type="text"
+              maxLength={500}
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="Nhập lý do hủy đơn (VD: Muốn đổi size, đổi địa chỉ giao hàng...)"
+              className="w-full border border-[#D5D2CA] bg-white px-3.5 py-2 text-xs focus:border-[#141413] focus:outline-none"
+            />
+            <div className="flex items-center gap-2.5">
+              <button
+                type="submit"
+                disabled={cancelling}
+                className="bg-red-700 px-4 py-2 text-xs font-semibold tracking-[0.12em] text-white uppercase hover:bg-red-800 disabled:opacity-60 cursor-pointer"
               >
-                <p className="text-xs font-bold uppercase text-red-800">
-                  XÁC NHẬN HỦY ĐƠN HÀNG #{order.orderId}
-                </p>
-                {cancelError && (
-                  <div className="border border-red-200 bg-white px-3 py-2 text-xs text-red-700">
-                    {cancelError}
-                  </div>
-                )}
-                <input
-                  type="text"
-                  maxLength={500}
-                  value={cancelReason}
-                  onChange={(e) => setCancelReason(e.target.value)}
-                  placeholder="Nhập lý do hủy đơn (VD: Muốn đổi size, đổi địa chỉ giao hàng...)"
-                  className="w-full border border-neutral-300 bg-white px-3.5 py-2 text-xs focus:border-neutral-950 focus:outline-none"
-                />
-                <div className="flex items-center gap-2.5">
-                  <button
-                    type="submit"
-                    disabled={cancelling}
-                    className="bg-red-700 px-4 py-2 text-xs font-semibold tracking-[0.12em] text-white uppercase hover:bg-red-800 disabled:opacity-60 cursor-pointer"
-                  >
-                    {cancelling ? "ĐANG HỦY..." : "XÁC NHẬN HỦY"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={cancelling}
-                    onClick={() => {
-                      setConfirmingCancel(false);
-                      setCancelError(null);
-                    }}
-                    className="border border-neutral-300 bg-white px-4 py-2 text-xs font-medium text-neutral-700 hover:border-black cursor-pointer"
-                  >
-                    Giữ lại đơn
-                  </button>
-                </div>
-              </form>
-            )
-          ) : isCancelLocked ? (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-neutral-200 bg-neutral-100 px-4 py-3 text-xs text-neutral-600">
-              <div className="flex items-center gap-2.5">
-                <Lock className="h-4 w-4 shrink-0 text-neutral-800" />
-                <span>
-                  <strong>Đã khóa quyền hủy đơn:</strong> Nhân viên đã bắt đầu
-                  đóng gói hoặc bàn giao vận chuyển nên không thể hủy trực tuyến.
-                </span>
-              </div>
+                {cancelling ? "ĐANG HỦY..." : "XÁC NHẬN HỦY"}
+              </button>
               <button
                 type="button"
-                disabled
-                className="shrink-0 border border-neutral-300 bg-neutral-200 px-3.5 py-2 text-[11px] font-semibold tracking-[0.12em] text-neutral-400 uppercase cursor-not-allowed"
+                disabled={cancelling}
+                onClick={() => {
+                  setConfirmingCancel(false);
+                  setCancelError(null);
+                }}
+                className="border border-[#D5D2CA] bg-white px-4 py-2 text-xs font-medium text-neutral-700 hover:border-[#141413] cursor-pointer"
               >
-                HỦY ĐƠN (ĐÃ KHÓA)
+                Giữ lại đơn
               </button>
             </div>
-          ) : isCompleted ? (
-            <div className="flex items-center justify-between gap-3 border border-neutral-200 bg-neutral-50 px-4 py-3">
-              <span className="text-xs text-neutral-600">
-                Đơn hàng đã giao thành công. Bạn muốn mua lại các sản phẩm này?
-              </span>
-              <button
-                type="button"
-                onClick={handleReorder}
-                className="inline-flex items-center gap-1.5 bg-neutral-950 px-4 py-2 text-xs font-semibold tracking-[0.14em] text-white uppercase hover:bg-neutral-800 cursor-pointer"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Mua lại
-              </button>
-            </div>
-          ) : null}
-        </div>
+          </form>
+        )}
+
+        {isCancelLocked && (
+          <div className="flex items-center gap-2.5 border border-[#E6E4DF] bg-[#FAF9F7] px-4 py-3 text-xs text-neutral-600">
+            <Lock className="h-4 w-4 shrink-0 text-[#141413]" />
+            <span>
+              Đơn hàng đang được đóng gói hoặc vận chuyển nên không thể hủy trực
+              tuyến.
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Chi tiết sản phẩm & Địa chỉ giao hàng */}
-      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7">
-          <div className="border border-neutral-200 bg-white p-6">
-            <h2 className="text-xs font-bold tracking-[0.18em] uppercase border-b border-neutral-200 pb-3 mb-4">
+          <div className="border border-[#E6E4DF] bg-white p-6">
+            <h2 className="text-xs font-semibold tracking-[0.14em] uppercase border-b border-[#EFECE6] pb-3 mb-4 text-[#141413]">
               SẢN PHẨM TRONG ĐƠN ({totalQty})
             </h2>
 
-            <ul className="divide-y divide-neutral-200">
+            <ul className="divide-y divide-[#F0EEE9]">
               {order.items.map((item) => {
                 const matched = findSkuDetails(item.skuCodeSnapshot);
                 const thumbUrl = matched?.color.images?.[0];
                 const unitPrice = Number(item.unitPriceSnapshot || 0);
                 return (
-                  <li key={item.id} className="flex items-start gap-4 py-4">
+                  <li key={item.id} className="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
                     <div className="h-20 w-16 shrink-0 overflow-hidden bg-[#F7F6F3]">
                       <GarmentVisual
                         silhouette={matched?.product.silhouette ?? "shirt"}
@@ -403,20 +360,22 @@ function OrderDetailContent() {
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      <p className="font-display text-sm font-medium tracking-[0.05em] uppercase text-[#141413]">
+                      <p className="font-display text-sm font-medium tracking-[0.04em] uppercase text-[#141413]">
                         {item.productNameSnapshot}
                       </p>
-                      <p className="mt-0.5 text-xs text-neutral-600">
+                      <p className="mt-1 text-xs text-neutral-600">
                         {item.colorSnapshot} / Size{" "}
-                        <strong>{item.sizeSnapshot}</strong> ×{" "}
-                        <strong>{item.quantity}</strong>
-                      </p>
-                      <p className="font-mono text-[11px] text-neutral-400">
-                        SKU: {item.skuCodeSnapshot}
+                        <strong className="text-[#141413]">
+                          {item.sizeSnapshot}
+                        </strong>{" "}
+                        ×{" "}
+                        <strong className="text-[#141413]">
+                          {item.quantity}
+                        </strong>
                       </p>
                     </div>
 
-                    <div className="text-right text-xs font-bold">
+                    <div className="text-right font-sans text-sm font-bold text-[#141413] tabular-nums">
                       {formatVND(unitPrice * item.quantity)}
                     </div>
                   </li>
@@ -424,28 +383,30 @@ function OrderDetailContent() {
               })}
             </ul>
 
-            <div className="mt-4 space-y-2 border-t border-neutral-200 pt-4 text-xs">
-              <div className="flex justify-between text-sm font-bold">
+            <div className="mt-5 border-t border-[#EFECE6] pt-4">
+              <div className="flex items-baseline justify-between text-sm font-bold text-[#141413]">
                 <span>TỔNG THANH TOÁN ({paymentMethodLabel})</span>
-                <span>{formatVND(totalAmountNum)}</span>
+                <span className="font-sans text-base font-bold tabular-nums">
+                  {formatVND(totalAmountNum)}
+                </span>
               </div>
             </div>
           </div>
         </div>
 
         <div className="lg:col-span-5 space-y-6">
-          <div className="border border-neutral-200 bg-white p-6 space-y-2.5 text-xs">
-            <h2 className="font-bold tracking-[0.18em] uppercase border-b border-neutral-200 pb-3 mb-3">
+          <div className="border border-[#E6E4DF] bg-[#FAF9F7] p-6 space-y-2 text-xs">
+            <h2 className="font-semibold tracking-[0.14em] uppercase border-b border-[#E6E4DF] pb-3 mb-3 text-[#141413]">
               THÔNG TIN GIAO HÀNG
             </h2>
             {order.customerNameSnapshot && (
-              <p className="font-semibold text-neutral-950">
+              <p className="font-semibold text-[#141413]">
                 {order.customerNameSnapshot}
               </p>
             )}
             {order.customerPhoneSnapshot && (
               <p className="text-neutral-600">
-                SĐT: {order.customerPhoneSnapshot}
+                SĐT: <span className="font-medium text-[#141413]">{order.customerPhoneSnapshot}</span>
               </p>
             )}
             {order.shippingAddressSnapshot ? (
@@ -457,26 +418,26 @@ function OrderDetailContent() {
             )}
           </div>
 
-          <div className="border border-neutral-200 bg-white p-6 space-y-2 text-xs">
-            <h2 className="font-bold tracking-[0.18em] uppercase border-b border-neutral-200 pb-3 mb-3">
+          <div className="border border-[#E6E4DF] bg-[#FAF9F7] p-6 space-y-2.5 text-xs">
+            <h2 className="font-semibold tracking-[0.14em] uppercase border-b border-[#E6E4DF] pb-3 mb-3 text-[#141413]">
               THÔNG TIN THỜI GIAN
             </h2>
             <div className="flex justify-between text-neutral-600">
               <span>Ngày đặt hàng</span>
-              <span className="font-mono text-neutral-900">
+              <span className="font-medium text-[#141413] tabular-nums">
                 {formatDateTime(order.createdAt)}
               </span>
             </div>
             <div className="flex justify-between text-neutral-600">
               <span>Cập nhật gần nhất</span>
-              <span className="font-mono text-neutral-900">
+              <span className="font-medium text-[#141413] tabular-nums">
                 {formatDateTime(order.updatedAt)}
               </span>
             </div>
             {order.completedAt && (
               <div className="flex justify-between text-neutral-600">
                 <span>Hoàn tất lúc</span>
-                <span className="font-mono text-neutral-900">
+                <span className="font-medium text-[#141413] tabular-nums">
                   {formatDateTime(order.completedAt)}
                 </span>
               </div>
@@ -492,8 +453,8 @@ export default function OrderDetailPage() {
   return (
     <Suspense
       fallback={
-        <div className="py-20 text-center font-mono text-xs text-neutral-400 uppercase">
-          ĐANG TẢI ĐƠN HÀNG...
+        <div className="py-20 text-center text-xs tracking-[0.14em] text-neutral-400 uppercase">
+          Đang tải đơn hàng...
         </div>
       }
     >

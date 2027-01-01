@@ -187,23 +187,120 @@ export function classifyCategoryGroup(
   return "accessories";
 }
 
+let cachedCategories: ApiCategory[] | null = null;
+let inflightCategoriesPromise: Promise<ApiCategory[]> | null = null;
+
+export function getCachedCategories(): ApiCategory[] {
+  return cachedCategories ?? [];
+}
+
+export function prefetchCategories(): void {
+  if (cachedCategories || inflightCategoriesPromise) return;
+  void fetchCategories().catch(() => undefined);
+}
+
 /**
  * GET /api/v1/products/categories (proxy -> http://localhost:3000/api/v1/products/categories)
+ * Cache trong bộ nhớ client để dropdown SHOP & sidebar hiện danh mục ngay lập tức.
  */
 export async function fetchCategories(
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: { force?: boolean }
 ): Promise<ApiCategory[]> {
-  const res = await fetch("/api/v1/products/categories", {
+  if (cachedCategories && !options?.force) {
+    return cachedCategories;
+  }
+
+  if (!inflightCategoriesPromise || options?.force) {
+    inflightCategoriesPromise = fetch("/api/v1/products/categories", {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(`Không thể tải danh mục (HTTP ${res.status})`);
+        }
+        const data = (await res.json()) as ApiCategoriesResponse;
+        const list = Array.isArray(data.categories) ? data.categories : [];
+        cachedCategories = list;
+        return list;
+      })
+      .finally(() => {
+        inflightCategoriesPromise = null;
+      });
+  }
+
+  const pending = inflightCategoriesPromise;
+  if (!signal) return pending;
+
+  return new Promise<ApiCategory[]>((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException("Aborted", "AbortError"));
+      return;
+    }
+    const onAbort = () => reject(new DOMException("Aborted", "AbortError"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    pending.then(
+      (list) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(list);
+      },
+      (err) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(err);
+      }
+    );
+  });
+}
+
+export interface ApiSizesResponse {
+  sizes: ApiProductSkuSize[];
+}
+
+export interface ApiColorsResponse {
+  colors: ApiProductSkuColor[];
+}
+
+/**
+ * GET /api/v1/products/sizes
+ * Lấy danh sách size từ backend (yêu cầu role STAFF / STORAGE_MANAGER / ADMIN).
+ */
+export async function fetchSizes(
+  signal?: AbortSignal
+): Promise<ApiProductSkuSize[]> {
+  const res = await fetchWithAuthRefresh("/api/v1/products/sizes", {
     method: "GET",
     headers: { Accept: "application/json" },
     cache: "no-store",
     signal,
   });
   if (!res.ok) {
-    throw new Error(`Không thể tải danh mục (HTTP ${res.status})`);
+    throw new Error(await parseCatalogError(res, "Không thể tải danh sách size"));
   }
-  const data = (await res.json()) as ApiCategoriesResponse;
-  return Array.isArray(data.categories) ? data.categories : [];
+  const data = (await res.json()) as Partial<ApiSizesResponse>;
+  const list = Array.isArray(data.sizes) ? data.sizes : [];
+  return [...list].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+}
+
+/**
+ * GET /api/v1/products/colors
+ * Lấy danh sách màu sắc từ backend (yêu cầu role STAFF / STORAGE_MANAGER / ADMIN).
+ */
+export async function fetchColors(
+  signal?: AbortSignal
+): Promise<ApiProductSkuColor[]> {
+  const res = await fetchWithAuthRefresh("/api/v1/products/colors", {
+    method: "GET",
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(await parseCatalogError(res, "Không thể tải danh sách màu"));
+  }
+  const data = (await res.json()) as Partial<ApiColorsResponse>;
+  return Array.isArray(data.colors) ? data.colors : [];
 }
 
 /**

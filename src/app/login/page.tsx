@@ -3,12 +3,10 @@
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowRight,
   CheckCircle2,
   Mail,
   ShieldCheck,
   ShoppingBag,
-  UserPlus,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { brandConfig } from "@/config/brand";
@@ -367,7 +365,7 @@ function AuthPageContent() {
           {mode === "login"
             ? "ĐĂNG NHẬP TÀI KHOẢN"
             : mode === "register"
-              ? "ĐĂNG KÝ THÀNH VIÊN"
+              ? "ĐĂNG KÝ TÀI KHOẢN"
               : "QUÊN MẬT KHẨU"}
         </h1>
         {redirectTo === "/checkout" && (
@@ -377,20 +375,15 @@ function AuthPageContent() {
         )}
       </div>
 
-      {/* Thông báo tự động gộp giỏ hàng tạm */}
       {guestItemCount > 0 && (
         <div className="mb-6 border border-[#E6E4DF] bg-[#FAF9F7] p-4 text-xs">
           <div className="flex items-start gap-2.5">
             <ShoppingBag className="h-4 w-4 shrink-0 mt-0.5 text-[#141413]" />
-            <div className="space-y-1">
-              <p className="font-semibold text-[#141413]">
-                Đang có {guestItemCount} sản phẩm trong giỏ hàng tạm
-              </p>
-              <p className="text-neutral-600 leading-relaxed">
-                Khi đăng nhập tài khoản Customer, hệ thống sẽ{" "}
-                <strong>tự động gộp giỏ hàng tạm</strong> vào tài khoản của bạn.
-              </p>
-            </div>
+            <p className="text-neutral-600 leading-relaxed">
+              Bạn đang có{" "}
+              <strong className="text-[#141413]">{guestItemCount} sản phẩm</strong>{" "}
+              trong giỏ hàng. Sản phẩm sẽ được tự động giữ lại sau khi đăng nhập.
+            </p>
           </div>
         </div>
       )}
@@ -424,7 +417,7 @@ function AuthPageContent() {
               : "bg-white text-neutral-600 hover:text-[#141413]"
           }`}
         >
-          ĐĂNG KÝ MỚI
+          ĐĂNG KÝ
         </button>
       </div>
 
@@ -452,7 +445,7 @@ function AuthPageContent() {
               required
               value={loginEmail}
               onChange={(e) => setLoginEmail(e.target.value)}
-              placeholder="khachhang@humble.vn hoặc staff@humble.vn"
+              placeholder="Nhập email của bạn"
               className="w-full border border-[#D5D2CA] px-3.5 py-2.5 text-xs focus:border-[#141413] focus:outline-none"
             />
           </div>
@@ -488,10 +481,9 @@ function AuthPageContent() {
           <button
             type="submit"
             disabled={loginSubmitting}
-            className="font-display flex w-full items-center justify-center gap-2 bg-[#141413] py-3.5 text-xs font-medium tracking-[0.18em] text-white uppercase hover:bg-neutral-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="font-display flex w-full items-center justify-center bg-[#141413] py-3.5 text-xs font-medium tracking-[0.18em] text-white uppercase hover:bg-neutral-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <span>{loginSubmitting ? "ĐANG ĐĂNG NHẬP..." : "ĐĂNG NHẬP"}</span>
-            <ArrowRight className="h-4 w-4" />
           </button>
 
           <div className="relative my-4 flex items-center justify-center">
@@ -673,9 +665,10 @@ function AuthPageContent() {
             <input
               type="password"
               required
+              minLength={6}
               value={regPassword}
               onChange={(e) => setRegPassword(e.target.value)}
-              placeholder="Tối thiểu 3 ký tự"
+              placeholder="Tối thiểu 6 ký tự"
               className="w-full border border-[#D5D2CA] px-3.5 py-2.5 text-xs focus:border-[#141413] focus:outline-none"
             />
           </div>
@@ -683,13 +676,10 @@ function AuthPageContent() {
           <button
             type="submit"
             disabled={registerSubmitting}
-            className="font-display flex w-full items-center justify-center gap-2 bg-[#141413] py-3.5 text-xs font-medium tracking-[0.18em] text-white uppercase hover:bg-neutral-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="font-display flex w-full items-center justify-center bg-[#141413] py-3.5 text-xs font-medium tracking-[0.18em] text-white uppercase hover:bg-neutral-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
-            <UserPlus className="h-4 w-4" />
             <span>
-              {registerSubmitting
-                ? "ĐANG TẠO TÀI KHOẢN..."
-                : "TẠO TÀI KHOẢN & TIẾP TỤC"}
+              {registerSubmitting ? "ĐANG TẠO TÀI KHOẢN..." : "TẠO TÀI KHOẢN"}
             </span>
           </button>
         </form>

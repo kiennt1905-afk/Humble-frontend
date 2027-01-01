@@ -17,6 +17,7 @@ import {
   classifyCategoryGroup,
   fetchCategories,
   fetchProducts,
+  getCachedCategories,
   groupApiProductsById,
 } from "@/lib/api/catalogApi";
 import { ApiProductCard } from "@/components/product/ApiProductCard";
@@ -31,7 +32,7 @@ import {
 } from "@/components/product/ShopSortAndPriceFilter";
 import { FloatingCartButton } from "@/components/layout/FloatingCartButton";
 
-const PAGE_LIMIT = 10;
+const PAGE_LIMIT = 12;
 const DEFAULT_MIN_PRICE = 0;
 const DEFAULT_MAX_PRICE = 2000000;
 
@@ -52,8 +53,12 @@ function CatalogContent() {
     Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1;
   const urlQuery = (searchParams.get("q") ?? "").trim().toLowerCase();
 
-  const [categories, setCategories] = useState<ApiCategory[]>([]);
-  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categories, setCategories] = useState<ApiCategory[]>(() =>
+    getCachedCategories()
+  );
+  const [categoriesLoading, setCategoriesLoading] = useState(
+    () => getCachedCategories().length === 0
+  );
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
 
   const [apiProducts, setApiProducts] = useState<ApiProductListItem[]>([]);
@@ -63,7 +68,7 @@ function CatalogContent() {
 
   const [sortBy, setSortBy] = useState<ShopSortOption>("default");
   const [minPrice, setMinPrice] = useState<number>(DEFAULT_MIN_PRICE);
-  const [maxPrice, setMaxPrice] = useState<number>(DEFAULT_MAX_PRICE);
+  const [customMaxPrice, setCustomMaxPrice] = useState<number | null>(null);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   const totalCartUnits = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -73,7 +78,7 @@ function CatalogContent() {
     const controller = new AbortController();
     let mounted = true;
 
-    fetchCategories(controller.signal)
+    fetchCategories(controller.signal, { force: reloadNonce > 0 })
       .then((list) => {
         if (!mounted) return;
         setCategories(list);
@@ -174,21 +179,14 @@ function CatalogContent() {
     resolvedGroupCategoryIds,
   ]);
 
-  const maxPriceLimit = useMemo(() => {
-    const highest = apiProducts.reduce(
-      (max, p) => Math.max(max, Number(p.basePrice) || 0),
-      0
-    );
-    if (highest <= DEFAULT_MAX_PRICE) return DEFAULT_MAX_PRICE;
-    return Math.ceil(highest / 100000) * 100000;
-  }, [apiProducts]);
+  const maxPriceLimit = DEFAULT_MAX_PRICE;
 
   const handleSelectAll = () => {
     const isAlreadyAll =
       !activeCategoryId && !activeGroup && !urlQuery && currentPage === 1;
     setSortBy("default");
     setMinPrice(DEFAULT_MIN_PRICE);
-    setMaxPrice(maxPriceLimit);
+    setCustomMaxPrice(null);
     if (!isAlreadyAll) {
       setProductsLoading(true);
       router.push("/products");
@@ -229,13 +227,17 @@ function CatalogContent() {
     router.push(qs ? `/products?${qs}` : "/products");
   };
 
-  const effectiveMaxPrice = Math.min(maxPrice, maxPriceLimit);
+  const effectiveMaxPrice =
+    customMaxPrice === null
+      ? maxPriceLimit
+      : Math.min(customMaxPrice, maxPriceLimit);
 
   const displayedProducts = useMemo(() => {
     const grouped = groupApiProductsById(apiProducts);
     const filtered = grouped.filter((p) => {
       const priceNum = Number(p.basePrice) || 0;
-      if (priceNum < minPrice || priceNum > effectiveMaxPrice) return false;
+      if (priceNum < minPrice) return false;
+      if (customMaxPrice !== null && priceNum > effectiveMaxPrice) return false;
       if (!urlQuery) return true;
       return (
         p.name.toLowerCase().includes(urlQuery) ||
@@ -260,12 +262,19 @@ function CatalogContent() {
       );
     }
     return filtered;
-  }, [apiProducts, effectiveMaxPrice, minPrice, sortBy, urlQuery]);
+  }, [
+    apiProducts,
+    customMaxPrice,
+    effectiveMaxPrice,
+    minPrice,
+    sortBy,
+    urlQuery,
+  ]);
 
   const handleResetSortAndPrice = () => {
     setSortBy("default");
     setMinPrice(DEFAULT_MIN_PRICE);
-    setMaxPrice(maxPriceLimit);
+    setCustomMaxPrice(null);
   };
 
   return (
@@ -345,7 +354,9 @@ function CatalogContent() {
                   }) => {
                     setSortBy(nextSort);
                     setMinPrice(nextMin);
-                    setMaxPrice(nextMax);
+                    setCustomMaxPrice(
+                      nextMax >= maxPriceLimit ? null : nextMax
+                    );
                   }}
                   onReset={handleResetSortAndPrice}
                 />
@@ -383,10 +394,21 @@ function CatalogContent() {
             ) : displayedProducts.length === 0 ? (
               <div className="border border-[#E6E4DF] bg-[#FAF9F7] py-20 text-center">
                 <p className="font-display text-sm tracking-[0.14em] text-neutral-500 uppercase">
-                  KHÔNG CÓ SẢN PHẨM PHÙ HỢP
+                  {currentPage > 1
+                    ? `KHÔNG CÓ SẢN PHẨM Ở TRANG ${currentPage}`
+                    : "KHÔNG CÓ SẢN PHẨM PHÙ HỢP"}
                 </p>
-                {(activeCategoryId || activeGroup) && (
-                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                  {currentPage > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => handleChangePage(currentPage - 1)}
+                      className="font-display border border-[#141413] px-6 py-2.5 text-xs tracking-[0.14em] uppercase hover:bg-[#141413] hover:text-white transition-colors cursor-pointer"
+                    >
+                      QUAY LẠI TRANG {currentPage - 1}
+                    </button>
+                  )}
+                  {(activeCategoryId || activeGroup || customMaxPrice !== null || minPrice > DEFAULT_MIN_PRICE) && (
                     <button
                       type="button"
                       onClick={handleSelectAll}
@@ -394,61 +416,61 @@ function CatalogContent() {
                     >
                       XEM TẤT CẢ SẢN PHẨM
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             ) : (
-              <>
-                <div className="-mx-3 sm:-mx-5 lg:-mx-6 grid grid-cols-2 lg:grid-cols-3 border-b border-[#C9C5BC]">
-                  {displayedProducts.map((item, idx) => {
-                    const total = displayedProducts.length;
-                    const lastRowStart2 = Math.floor((total - 1) / 2) * 2;
-                    const lastRowStart3 = Math.floor((total - 1) / 3) * 3;
+              <div className="-mx-3 sm:-mx-5 lg:-mx-6 grid grid-cols-2 lg:grid-cols-3 border-b border-[#C9C5BC]">
+                {displayedProducts.map((item, idx) => {
+                  const total = displayedProducts.length;
+                  const lastRowStart2 = Math.floor((total - 1) / 2) * 2;
+                  const lastRowStart3 = Math.floor((total - 1) / 3) * 3;
 
-                    const borderClasses = [
-                      idx % 2 === 0 ? "border-r" : "border-r-0",
-                      idx < lastRowStart2 ? "border-b" : "border-b-0",
-                      idx % 3 !== 2 ? "lg:border-r" : "lg:border-r-0",
-                      idx < lastRowStart3 ? "lg:border-b" : "lg:border-b-0",
-                    ].join(" ");
+                  const borderClasses = [
+                    idx % 2 === 0 ? "border-r" : "border-r-0",
+                    idx < lastRowStart2 ? "border-b" : "border-b-0",
+                    idx % 3 !== 2 ? "lg:border-r" : "lg:border-r-0",
+                    idx < lastRowStart3 ? "lg:border-b" : "lg:border-b-0",
+                  ].join(" ");
 
-                    return (
-                      <div
-                        key={item.productId}
-                        className={`border-[#C9C5BC] px-3 py-6 sm:px-5 sm:py-7 lg:px-6 lg:py-8 ${borderClasses}`}
-                      >
-                        <ApiProductCard item={item} />
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {(currentPage > 1 || apiProducts.length >= PAGE_LIMIT) && (
-                  <div className="mt-8 flex items-center justify-center gap-3 text-xs">
-                    <button
-                      type="button"
-                      disabled={currentPage <= 1}
-                      onClick={() => handleChangePage(currentPage - 1)}
-                      className="inline-flex items-center gap-1 border border-[#D5D2CA] px-4 py-2 uppercase tracking-[0.12em] text-[#141413] hover:border-[#141413] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                  return (
+                    <div
+                      key={item.productId}
+                      className={`border-[#C9C5BC] px-3 py-6 sm:px-5 sm:py-7 lg:px-6 lg:py-8 ${borderClasses}`}
                     >
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                      <span>Trang trước</span>
-                    </button>
-                    <span className="font-mono text-xs text-neutral-600 px-2">
-                      Trang {currentPage}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={apiProducts.length < PAGE_LIMIT}
-                      onClick={() => handleChangePage(currentPage + 1)}
-                      className="inline-flex items-center gap-1 border border-[#D5D2CA] px-4 py-2 uppercase tracking-[0.12em] text-[#141413] hover:border-[#141413] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-                    >
-                      <span>Trang sau</span>
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                )}
-              </>
+                      <ApiProductCard item={item} />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {!productsLoading && (currentPage > 1 || apiProducts.length >= PAGE_LIMIT) && (
+              <div className="mt-8 flex items-center justify-center gap-3 text-xs">
+                <button
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => handleChangePage(currentPage - 1)}
+                  aria-label="Trang trước"
+                  title="Trang trước"
+                  className="inline-flex h-9 w-9 items-center justify-center border border-[#D5D2CA] text-[#141413] hover:border-[#141413] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span className="text-xs font-medium text-neutral-600 px-2 tabular-nums">
+                  {currentPage}
+                </span>
+                <button
+                  type="button"
+                  disabled={apiProducts.length < PAGE_LIMIT}
+                  onClick={() => handleChangePage(currentPage + 1)}
+                  aria-label="Trang sau"
+                  title="Trang sau"
+                  className="inline-flex h-9 w-9 items-center justify-center border border-[#D5D2CA] text-[#141413] hover:border-[#141413] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
             )}
 
             <div className="mt-16">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { brandConfig } from "@/config/brand";
 import { useStore } from "@/context/StoreContext";
+import { prefetchCategories } from "@/lib/api/catalogApi";
 import { ShopMegaMenu } from "./ShopMegaMenu";
 import { MobileNavMenu } from "./MobileNavMenu";
 import { FloatingCartButton } from "./FloatingCartButton";
@@ -26,6 +27,11 @@ export function TopMegaHeader() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState("");
+
+  // Tải sẵn danh mục ngay khi Header mount để rê chuột vào SHOP hiện danh mục tức thì
+  useEffect(() => {
+    prefetchCategories();
+  }, []);
 
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
   const wishlistCount = wishlistIds.length;

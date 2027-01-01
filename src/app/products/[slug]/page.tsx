@@ -411,7 +411,7 @@ function ApiProductDetailBody({
                 </h1>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2.5">
-                  <span className="font-display text-xl font-medium tracking-[0.03em] text-[#141413]">
+                  <span className="font-sans text-xl sm:text-2xl font-bold tracking-tight text-[#141413] tabular-nums">
                     {formatVND(finalPriceNum)}
                   </span>
 

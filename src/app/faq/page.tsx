@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import {
   ChevronDown,
   HelpCircle,
@@ -15,7 +14,68 @@ import {
   Truck,
 } from "lucide-react";
 import { brandConfig } from "@/config/brand";
-import { useStore } from "@/context/StoreContext";
+
+const TOPS_SIZE_CHART = [
+  {
+    size: "S",
+    length: "66 cm",
+    width: "50 cm",
+    shoulder: "44 cm",
+    fitNote: "1m58 – 1m68 / 48 – 58kg",
+  },
+  {
+    size: "M",
+    length: "68 cm",
+    width: "52 cm",
+    shoulder: "46 cm",
+    fitNote: "1m68 – 1m75 / 58 – 68kg",
+  },
+  {
+    size: "L",
+    length: "70 cm",
+    width: "55 cm",
+    shoulder: "48 cm",
+    fitNote: "1m74 – 1m82 / 68 – 78kg",
+  },
+  {
+    size: "XL",
+    length: "72 cm",
+    width: "58 cm",
+    shoulder: "50 cm",
+    fitNote: "1m80 – 1m88 / 78 – 88kg",
+  },
+];
+
+const BOTTOMS_SIZE_CHART = [
+  {
+    size: "S",
+    waist: "72 – 76 cm",
+    hip: "98 cm",
+    length: "98 cm (Short: 46 cm)",
+    fitNote: "1m58 – 1m68 / 48 – 58kg",
+  },
+  {
+    size: "M",
+    waist: "77 – 81 cm",
+    hip: "102 cm",
+    length: "100 cm (Short: 48 cm)",
+    fitNote: "1m68 – 1m75 / 58 – 68kg",
+  },
+  {
+    size: "L",
+    waist: "82 – 86 cm",
+    hip: "106 cm",
+    length: "102 cm (Short: 50 cm)",
+    fitNote: "1m74 – 1m82 / 68 – 78kg",
+  },
+  {
+    size: "XL",
+    waist: "87 – 92 cm",
+    hip: "110 cm",
+    length: "104 cm (Short: 52 cm)",
+    fitNote: "1m80 – 1m88 / 78 – 88kg",
+  },
+];
 
 const FAQ_ITEMS = [
   {
@@ -45,7 +105,6 @@ const FAQ_ITEMS = [
 ];
 
 export default function FaqPage() {
-  const { products } = useStore();
   const [openIdx, setOpenIdx] = useState<number | null>(0);
 
   return (
@@ -53,11 +112,8 @@ export default function FaqPage() {
       {/* Header trang FAQ */}
       <section className="border-b border-[#E6E4DF] bg-[#F7F6F3]">
         <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 lg:px-8 text-center">
-          <p className="text-[11px] tracking-[0.26em] text-neutral-500 uppercase">
-            CLIENT SERVICES & FAQ
-          </p>
-          <h1 className="font-display mt-2 text-3xl sm:text-4xl font-medium tracking-[0.06em] uppercase text-[#141413]">
-            CÂU HỎI THƯỜNG GẶP & CHÍNH SÁCH
+          <h1 className="font-display text-3xl sm:text-4xl font-medium tracking-[0.06em] uppercase text-[#141413]">
+            CÂU HỎI THƯỜNG GẶP &amp; CHÍNH SÁCH
           </h1>
           <p className="mx-auto mt-3 max-w-2xl text-sm text-neutral-600 leading-relaxed">
             Giải đáp nhanh về đặt hàng, thanh toán VietQR, bảng size, bảo quản sản phẩm và quy
@@ -89,14 +145,9 @@ export default function FaqPage() {
         <section id="faq-list" className="scroll-mt-28 space-y-6">
           <div className="flex items-center gap-3 border-b border-[#E6E4DF] pb-4">
             <HelpCircle className="h-5 w-5 text-[#141413] stroke-[1.5]" />
-            <div>
-              <p className="text-[10px] tracking-[0.22em] text-neutral-400 uppercase">
-                FREQUENTLY ASKED QUESTIONS
-              </p>
-              <h2 className="font-display text-2xl font-medium tracking-[0.05em] uppercase">
-                CÂU HỎI THƯỜNG GẶP
-              </h2>
-            </div>
+            <h2 className="font-display text-2xl font-medium tracking-[0.05em] uppercase">
+              CÂU HỎI THƯỜNG GẶP
+            </h2>
           </div>
 
           <div className="divide-y divide-[#E6E4DF] border border-[#E6E4DF] bg-white">
@@ -133,14 +184,9 @@ export default function FaqPage() {
         <section id="size-guide" className="scroll-mt-28 space-y-6">
           <div className="flex items-center gap-3 border-b border-[#E6E4DF] pb-4">
             <Ruler className="h-5 w-5 text-[#141413] stroke-[1.5]" />
-            <div>
-              <p className="text-[10px] tracking-[0.22em] text-neutral-400 uppercase">
-                SIZE & MEASUREMENTS
-              </p>
-              <h2 className="font-display text-2xl font-medium tracking-[0.05em] uppercase">
-                1. BẢNG SIZE & HƯỚNG DẪN ĐO CHI TIẾT
-              </h2>
-            </div>
+            <h2 className="font-display text-2xl font-medium tracking-[0.05em] uppercase">
+              1. BẢNG SIZE &amp; HƯỚNG DẪN ĐO CHI TIẾT
+            </h2>
           </div>
 
           <div className="bg-[#F7F6F3] p-6 space-y-3 text-xs sm:text-sm text-neutral-700 leading-relaxed">
@@ -155,68 +201,99 @@ export default function FaqPage() {
           </div>
 
           <div className="space-y-8 pt-2">
-            {products
-              .filter((p) => !p.isDiscontinued)
-              .slice(0, 5)
-              .map((prod) => {
-                const cols = prod.sizeColumns ?? {
-                  lengthLabel: "Chiều dài",
-                  widthLabel: "Độ rộng",
-                  secondaryLabel: "Vai / Vòng eo",
-                };
-                return (
-                  <div key={prod.id} className="border border-[#E6E4DF] bg-white">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E4DF] bg-[#FAF9F7] px-5 py-3.5">
-                      <div>
-                        <Link
-                          href={`/products/${prod.slug}`}
-                          className="font-display text-base font-medium tracking-[0.05em] uppercase hover:underline"
-                        >
-                          {prod.name}
-                        </Link>
-                        <p className="text-xs text-neutral-500">
-                          Size: {prod.sizeChart.map((r) => r.size).join(" / ")} • {prod.modelInfo}
-                        </p>
-                      </div>
-                      <Link
-                        href={`/products/${prod.slug}`}
-                        className="text-[11px] font-medium tracking-[0.14em] uppercase underline underline-offset-4 text-neutral-700 hover:text-black"
-                      >
-                        Xem sản phẩm →
-                      </Link>
-                    </div>
+            {/* Bảng size Áo */}
+            <div className="border border-[#E6E4DF] bg-white">
+              <div className="border-b border-[#E6E4DF] bg-[#FAF9F7] px-5 py-3.5">
+                <h3 className="font-display text-base font-medium tracking-[0.05em] uppercase text-[#141413]">
+                  BẢNG SIZE ÁO (TOPS — ÁO THUN / TANK TOP / POLO / ÁO KHOÁC)
+                </h3>
+                <p className="mt-0.5 text-xs text-neutral-500">
+                  Thông số đo trải phẳng tham khảo chung cho các dòng áo
+                </p>
+              </div>
 
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs sm:text-[13px]">
-                        <thead>
-                          <tr className="border-b border-[#E6E4DF] text-[11px] font-semibold tracking-[0.12em] text-neutral-500 uppercase">
-                            <th className="py-3 px-5">Size</th>
-                            <th className="py-3 px-5">{cols.lengthLabel}</th>
-                            <th className="py-3 px-5">{cols.widthLabel}</th>
-                            <th className="py-3 px-5">{cols.secondaryLabel}</th>
-                            <th className="py-3 px-5">Gợi ý chiều cao & cân nặng</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#F0EEE9]">
-                          {prod.sizeChart.map((row) => (
-                            <tr key={row.size} className="hover:bg-[#FAF9F7]">
-                              <td className="py-3 px-5 font-semibold text-[#141413]">
-                                {row.size}
-                              </td>
-                              <td className="py-3 px-5 text-neutral-700">{row.length}</td>
-                              <td className="py-3 px-5 text-neutral-700">{row.width}</td>
-                              <td className="py-3 px-5 text-neutral-700">
-                                {row.shoulderOrWaist}
-                              </td>
-                              <td className="py-3 px-5 text-neutral-500">{row.fitNote}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                );
-              })}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[#E6E4DF] text-[11px] font-semibold tracking-[0.12em] text-neutral-500 uppercase">
+                      <th className="py-3 px-5">Size</th>
+                      <th className="py-3 px-5">Chiều dài</th>
+                      <th className="py-3 px-5">Rộng ngực</th>
+                      <th className="py-3 px-5">Ngang vai</th>
+                      <th className="py-3 px-5">Gợi ý chiều cao &amp; cân nặng</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0EEE9]">
+                    {TOPS_SIZE_CHART.map((row) => (
+                      <tr key={row.size} className="hover:bg-[#FAF9F7]">
+                        <td className="py-3 px-5 font-semibold text-[#141413]">
+                          {row.size}
+                        </td>
+                        <td className="py-3 px-5 text-neutral-700">
+                          {row.length}
+                        </td>
+                        <td className="py-3 px-5 text-neutral-700">
+                          {row.width}
+                        </td>
+                        <td className="py-3 px-5 text-neutral-700">
+                          {row.shoulder}
+                        </td>
+                        <td className="py-3 px-5 text-neutral-500">
+                          {row.fitNote}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Bảng size Quần */}
+            <div className="border border-[#E6E4DF] bg-white">
+              <div className="border-b border-[#E6E4DF] bg-[#FAF9F7] px-5 py-3.5">
+                <h3 className="font-display text-base font-medium tracking-[0.05em] uppercase text-[#141413]">
+                  BẢNG SIZE QUẦN (BOTTOMS — QUẦN DÀI / QUẦN SHORT)
+                </h3>
+                <p className="mt-0.5 text-xs text-neutral-500">
+                  Thông số vòng eo, vòng mông và chiều dài tiêu chuẩn
+                </p>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[#E6E4DF] text-[11px] font-semibold tracking-[0.12em] text-neutral-500 uppercase">
+                      <th className="py-3 px-5">Size</th>
+                      <th className="py-3 px-5">Vòng eo</th>
+                      <th className="py-3 px-5">Vòng mông</th>
+                      <th className="py-3 px-5">Chiều dài</th>
+                      <th className="py-3 px-5">Gợi ý chiều cao &amp; cân nặng</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0EEE9]">
+                    {BOTTOMS_SIZE_CHART.map((row) => (
+                      <tr key={row.size} className="hover:bg-[#FAF9F7]">
+                        <td className="py-3 px-5 font-semibold text-[#141413]">
+                          {row.size}
+                        </td>
+                        <td className="py-3 px-5 text-neutral-700">
+                          {row.waist}
+                        </td>
+                        <td className="py-3 px-5 text-neutral-700">
+                          {row.hip}
+                        </td>
+                        <td className="py-3 px-5 text-neutral-700">
+                          {row.length}
+                        </td>
+                        <td className="py-3 px-5 text-neutral-500">
+                          {row.fitNote}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -224,14 +301,9 @@ export default function FaqPage() {
         <section id="return-policy" className="scroll-mt-28 space-y-6">
           <div className="flex items-center gap-3 border-b border-[#E6E4DF] pb-4">
             <RefreshCw className="h-5 w-5 text-[#141413] stroke-[1.5]" />
-            <div>
-              <p className="text-[10px] tracking-[0.22em] text-neutral-400 uppercase">
-                WARRANTY & EXCHANGE POLICY
-              </p>
-              <h2 className="font-display text-2xl font-medium tracking-[0.05em] uppercase">
-                2. CHÍNH SÁCH BẢO HÀNH & ĐỔI TRẢ
-              </h2>
-            </div>
+            <h2 className="font-display text-2xl font-medium tracking-[0.05em] uppercase">
+              2. CHÍNH SÁCH BẢO HÀNH &amp; ĐỔI TRẢ
+            </h2>
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -255,14 +327,9 @@ export default function FaqPage() {
         <section id="care-guide" className="scroll-mt-28 space-y-6">
           <div className="flex items-center gap-3 border-b border-[#E6E4DF] pb-4">
             <Sparkles className="h-5 w-5 text-[#141413] stroke-[1.5]" />
-            <div>
-              <p className="text-[10px] tracking-[0.22em] text-neutral-400 uppercase">
-                GARMENT CARE INSTRUCTIONS
-              </p>
-              <h2 className="font-display text-2xl font-medium tracking-[0.05em] uppercase">
-                3. HƯỚNG DẪN BẢO QUẢN SẢN PHẨM
-              </h2>
-            </div>
+            <h2 className="font-display text-2xl font-medium tracking-[0.05em] uppercase">
+              3. HƯỚNG DẪN BẢO QUẢN SẢN PHẨM
+            </h2>
           </div>
 
           <div className="border border-[#E6E4DF] bg-[#FAF9F7] p-6 sm:p-8">
@@ -283,14 +350,9 @@ export default function FaqPage() {
         <section id="shipping-contact" className="scroll-mt-28 space-y-6">
           <div className="flex items-center gap-3 border-b border-[#E6E4DF] pb-4">
             <Truck className="h-5 w-5 text-[#141413] stroke-[1.5]" />
-            <div>
-              <p className="text-[10px] tracking-[0.22em] text-neutral-400 uppercase">
-                SHIPPING, PAYMENT & CONTACT
-              </p>
-              <h2 className="font-display text-2xl font-medium tracking-[0.05em] uppercase">
-                4. VẬN CHUYỂN, THANH TOÁN & LIÊN HỆ
-              </h2>
-            </div>
+            <h2 className="font-display text-2xl font-medium tracking-[0.05em] uppercase">
+              4. VẬN CHUYỂN, THANH TOÁN &amp; LIÊN HỆ
+            </h2>
           </div>
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">

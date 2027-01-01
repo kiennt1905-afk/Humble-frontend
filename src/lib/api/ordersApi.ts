@@ -33,6 +33,9 @@ export interface ApiOrderListItem {
   paymentMethod: ApiPaymentMethod;
   paymentStatus: ApiPaymentStatus;
   totalAmount: string;
+  customerNameSnapshot?: string | null;
+  customerPhoneSnapshot?: string | null;
+  shippingAddressSnapshot?: string | null;
   expiresAt?: string | null;
   completedAt?: string | null;
   createdAt: string;
@@ -688,4 +691,41 @@ export async function cancelMyOrderApi(
   }
 
   return (await res.json()) as CancelMyOrderResponse;
+}
+
+export interface CancelOrderByStaffRequest {
+  orderStatus: "CANCELLED_BY_CUSTOMER" | "REJECTED_BY_SHOP";
+  reason: string;
+}
+
+/**
+ * PATCH /api/v1/orders/:orderId/cancel
+ * Staff hủy hoặc từ chối đơn trước khi đóng gói
+ * (PENDING_PAYMENT, PENDING_CONFIRMATION, PAID_PENDING_PROCESSING).
+ */
+export async function cancelOrderByStaffApi(
+  orderId: string,
+  payload: CancelOrderByStaffRequest,
+  signal?: AbortSignal
+): Promise<Record<string, unknown>> {
+  const res = await fetchWithAuthRefresh(
+    `/api/v1/orders/${encodeURIComponent(orderId)}/cancel`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        orderStatus: payload.orderStatus,
+        reason: payload.reason.trim(),
+      }),
+      signal,
+    }
+  );
+
+  if (!res.ok) {
+    throw new Error(await parseOrderError(res, "Hủy / từ chối đơn hàng thất bại"));
+  }
+  return parseJsonOrEmpty(res);
 }
